@@ -116,7 +116,7 @@ SnapVault 由 **StayCurrent** 独立开发，采用 MIT 开源协议。如果它
 - [SnapVault Sync：家族同步插件](https://github.com/StayCurrent/snapvault-sync)：端到端加密的多设备同步；与 Backup 独立运行
 - [Roadmap](docs/ROADMAP.md)：后续版本方向与已记录需求
 - [隐私说明](PRIVACY.md) · [安全说明](SECURITY.md) · [OSS 最小权限策略模板](docs/OSS-RAM-POLICY.md)
-- [更新日志](CHANGELOG.md) · [架构说明](docs/ARCHITECTURE.md) · [上架指引](docs/上架Obsidian社区插件指南.md) · [赞助与 Funding 配置](docs/赞助与Funding链接指南.md)
+- [更新日志](CHANGELOG.md) · [架构说明](docs/ARCHITECTURE.md) · [上架指引](docs/上架Obsidian社区插件指南.md)
 
 [MIT](LICENSE) © StayCurrent
 
@@ -173,7 +173,7 @@ SnapVault is independently developed by **StayCurrent** under the MIT License. I
 - [SnapVault Sync: family sync plugin](https://github.com/StayCurrent/snapvault-sync) — end-to-end encrypted multi-device sync, independent of Backup
 - [Roadmap](docs/ROADMAP.md) — next-version direction and recorded requirements
 - [Privacy policy](PRIVACY.md) · [Security](SECURITY.md) · [OSS least-privilege RAM policy template](docs/OSS-RAM-POLICY.md)
-- [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Funding setup guide (Chinese)](docs/赞助与Funding链接指南.md)
+- [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md)
 
 <p align="center"><img src="https://raw.githubusercontent.com/StayCurrent/snapvault-backup/main/assets/snapvault-logo.png" width="88" alt="SnapVault logo"></p>
 

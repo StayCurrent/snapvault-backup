@@ -6,7 +6,7 @@
 - **Hero title polish:** the settings hero title uses the more restrained `1.55rem` size already present in the working tree, with matching responsive wrapping for the new companion note.
 - **README family positioning:** preserved and released the bilingual SnapVault family block and SnapVault Sync links in both README languages; repo roadmap now records the confirmed next-version requirements.
 - **Release consistency:** version metadata (`manifest.json`, `package.json`, `package-lock.json`, `versions.json`) and the committed `main.js` banner now align on 1.2.1. Added regression assertions so a stale committed bundle or mismatched version metadata fails the suite.
-- **Documentation calibration:** updated the release checklist, roadmap, usage-guide edition/scope notes, and added an explicit cleanup note for older 1.1.0 upload guides.
+- **Documentation calibration:** updated the roadmap, privacy/security/architecture notes, usage-guide edition/scope notes, and added an explicit historical note for older 1.1.0 upload guides.
 - 13 test files / 66 tests pass; typecheck and production build pass. Desktop local/NAS, Alibaba Cloud OSS and S3 Beta behavior is unchanged. Mobile Backup remains a later-version direction, not part of 1.2.1.
 
 ## 1.2.0 — 2026-12-25 (SnapVault Backup)
@@ -113,7 +113,7 @@
 
 - **Simpler deep-green hero:** removed the bright multi-radial mint glow and dotted overlay; the hero now uses one restrained deep forest-green gradient (`#173d3c → #1b4c47 → #1d5750`) with a subtle low-contrast border/shadow. Padding and muted English lead text were reduced slightly. The brand medallion and logo remain.
 - **Backup plans are now the primary workspace:** moved the plan section directly below the hero (ahead of stats/disclaimer/info). Added a dedicated `snapvault-plans-section` highlighted panel, teal gradient archive icon, larger/tighter section title, and a live plan-count pill. The tinted background moved from the inner list to the outer section to avoid nested panels; card accent stripes, compact summary rows and click/keyboard accordion behavior remain. Mobile header becomes a two-column icon/copy grid with full-width New plan button.
-- Added [Chinese funding guide](docs/赞助与Funding链接指南.md) covering compliant ways for a mainland developer to accept voluntary tips: 爱发电 as a mainland-friendly public support page, GitHub Sponsors if eligible, or Ko-fi/BMC where payment rails work. No in-app QR/payment UI was restored; manifest currently has no fundingUrl until a real public URL exists. Once provided: add `fundingUrl` in manifest, add same URL under community Profile → Funding links, optionally link in README, bump version and publish new GitHub Release.
+- Added a Chinese funding guide (historical 1.1.0 documentation, later removed from the current tree) covering compliant ways for a mainland developer to accept voluntary tips: 爱发电 as a mainland-friendly public support page, GitHub Sponsors if eligible, or Ko-fi/BMC where payment rails work. No in-app QR/payment UI was restored; manifest currently has no fundingUrl until a real public URL exists. Once provided: add `fundingUrl` in manifest, add same URL under community Profile → Funding links, optionally link in README, bump version and publish new GitHub Release.
 - Documentation version references synced. Typecheck/build pass; 53 tests across eleven files still pass.
 
 ## 0.6.7 — 2026-12-20 (Obsidian automated-review errors fixed)

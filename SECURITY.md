@@ -22,4 +22,4 @@ Until a dedicated security contact is published with the repository, use the hos
 
 ## Hardening checklist before public release
 
-See [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md). In particular: live OSS and S3 verification, desktop UI testing, independent review of the OSS signer, and dependency/license review are still required.
+Hardening still required: live OSS and S3 verification, desktop UI testing, independent review of the OSS signer, and dependency/license review.
