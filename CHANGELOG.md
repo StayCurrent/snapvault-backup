@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 — 2026-12-30 (SnapVault Backup；开发完成，待发布)
+## 1.3.0 — 2026-12-30 (SnapVault Backup)
 
 - **Unified desktop/mobile entry:** `main.js` is now the universal, pure-Web entry (browser platform) and `desktop.js` is the desktop implementation (Node platform). On desktop, `main.js` dynamically requires `desktop.js` with a `Module._load` fallback for isolated `obsidian` modules; mobile never loads Node file/path/crypto modules. `manifest.json` now sets `isDesktopOnly: false`.
 - **Mobile OSS/S3 backup:** the Android/iOS entry supports only Alibaba Cloud OSS and S3-compatible targets; desktop keeps local/NAS, OSS and S3. Mobile settings provide a plan editor, language switch, Back up now, Verify, Restore into vault, Clean up expired, pause/enable, edit and delete. Plans/runtime live in per-vault localStorage; credentials stay in Obsidian SecretStorage and never enter localStorage. The first mobile run is full; later runs are incremental; the scheduler checks every 60 s while Obsidian is open; an interrupted `activeBackup` becomes an incomplete warning on the next startup.
@@ -8,7 +8,7 @@
 - **Hero single-language introduction:** Chinese mode no longer renders the extra English paragraph. The hero lead uses `tr()` exactly once; subtitle, companion note and chips follow the current language. Removed `.snapvault-hero-lead.is-english` CSS and added regression assertions.
 - **Portable core:** replaced Node crypto in codec/signers with `@noble/hashes` (pure Web SHA-256/MD5/HMAC) and `globalThis.crypto` random bytes; split pure storage-path validation into `src/core/storage-paths.ts`; injected a `VaultSource` into `BackupEngine` (`createFsBackupSource` on desktop, `MobileVaultSource` on mobile with stable-read retries).
 - **Mobile UI styles:** added theme-aware responsive styles for mobile settings, cards, warnings, actions and editor; S3 targets now display an S3-specific label.
-- **Verification:** 18 test files / 92 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.0 (`main.js`, `desktop.js`). Desktop local/NAS, OSS and S3 behavior is unchanged. Live OSS/S3 acceptance on real mobile devices and real accounts remains pending. Not yet published to GitHub; 1.2.1 remains the latest release.
+- **Verification:** 18 test files / 92 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.0 (`main.js`, `desktop.js`). Desktop local/NAS, OSS and S3 behavior is unchanged. Live OSS/S3 acceptance on real mobile devices and real accounts remains pending. Published as GitHub Release 1.3.0 on 2026-12-30.
 
 ## 1.2.1 — 2026-12-30 (SnapVault Backup)
 
