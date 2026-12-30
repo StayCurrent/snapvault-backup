@@ -170,4 +170,21 @@ describe("settings hero logo isolation and collapsible plan cards", () => {
     expect(css).toContain(".snapvault-transfer-kind.is-secret-included");
     expect(css).toContain(".snapvault-retention-hint");
   });
+
+  it("ends the hero introduction with one localized SnapVault Sync cross-promotion note", async () => {
+    const ui = await fs.readFile(path.join(root, "src", "ui", "settings-tab.ts"), "utf8");
+    const css = await fs.readFile(path.join(root, "styles.css"), "utf8");
+    const heroStart = ui.indexOf("private renderHero(page: HTMLElement)");
+    const heroEnd = ui.indexOf("private renderStats(page: HTMLElement)", heroStart);
+    expect(heroStart).toBeGreaterThanOrEqual(0);
+    expect(heroEnd).toBeGreaterThan(heroStart);
+    const hero = ui.slice(heroStart, heroEnd);
+    expect(hero.match(/cls: "snapvault-hero-companion"/g)).toHaveLength(1);
+    expect(hero).toContain("SnapVault Backup 专注于定时备份与历史恢复点；如果你需要端到端加密的多设备同步，请使用 SnapVault Sync 插件。");
+    expect(hero).toContain("SnapVault Backup focuses on scheduled backups and historical recovery points. For end-to-end encrypted multi-device sync, use the SnapVault Sync plugin.");
+    expect(hero.indexOf("snapvault-hero-lead.is-english")).toBeLessThan(hero.indexOf("snapvault-hero-companion"));
+    expect(hero.indexOf("snapvault-hero-companion")).toBeLessThan(hero.indexOf("snapvault-hero-chips"));
+    expect(css).toMatch(/\.snapvault-hero-companion\s*\{[^}]*border-left:\s*3px solid var\(--sv-accent\)/s);
+    expect(css).toMatch(/\.snapvault-hero-companion\s*\{[^}]*overflow-wrap:\s*anywhere/s);
+  });
 });

@@ -4,11 +4,11 @@ SnapVault handles valuable notes and cloud credentials. Please report suspected 
 
 Until a dedicated security contact is published with the repository, use the hosting platform's private vulnerability-reporting feature for this repository.
 
-## Security model in 1.2.0
+## Security model in 1.2.1
 
 - Desktop-only Obsidian plugin; no mobile support.
 - No telemetry, no author server, no remote code, no auto-updater.
-- OSS uses HTTPS with Signature V1, `Content-MD5`, and a per-plan key stored in Obsidian `SecretStorage`.
+- Alibaba Cloud OSS uses HTTPS with Signature V1 and `Content-MD5`; S3-compatible storage (Beta) uses HTTPS with AWS Signature V4. Per-plan credentials are stored in Obsidian `SecretStorage`.
 - Backups are not end-to-end encrypted. See [PRIVACY.md](PRIVACY.md).
 - Manifests are checksummed over canonical JSON. Restore validates the manifest, rejects unsafe relative paths, stages outside the destination, and verifies every selected object's SHA-256 and size before publishing.
 - Retention validates all active manifests before deletion, moves expired manifests to trash first, protects referenced objects, and deletes unreferenced objects only after a second grace period.
@@ -22,4 +22,4 @@ Until a dedicated security contact is published with the repository, use the hos
 
 ## Hardening checklist before public release
 
-See [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md). In particular: live OSS verification, desktop UI smoke testing, independent review of the OSS signer, and dependency/license review are still required.
+See [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md). In particular: live OSS and S3 verification, desktop UI testing, independent review of the OSS signer, and dependency/license review are still required.

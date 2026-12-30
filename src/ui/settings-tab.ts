@@ -144,6 +144,13 @@ export class SnapVaultSettingTab extends PluginSettingTab {
         text: "A scheduled backup plugin for your Obsidian vault. It supports full backup and incremental backup with customizable backup rules. You can back up your vault to local folders, remote storage such as Alibaba Cloud OSS, and set automatic cleanup for outdated backups to protect your notes from data loss.",
       });
     }
+    hero.createEl("p", {
+      cls: "snapvault-hero-companion",
+      text: tr(
+        "SnapVault Backup 专注于定时备份与历史恢复点；如果你需要端到端加密的多设备同步，请使用 SnapVault Sync 插件。",
+        "SnapVault Backup focuses on scheduled backups and historical recovery points. For end-to-end encrypted multi-device sync, use the SnapVault Sync plugin."
+      ),
+    });
     const chips = hero.createDiv({ cls: "snapvault-hero-chips" });
     for (const [icon, label] of [
       ["hard-drive", "本地目录"],

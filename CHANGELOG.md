@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1 — 2026-12-30 (SnapVault Backup)
+
+- **Settings hero cross-promotion:** added one localized note after the Backup introduction explaining that SnapVault Backup handles scheduled backups and recovery points while SnapVault Sync is the companion plugin for end-to-end encrypted multi-device sync. The note uses existing `tr()` localization and appears once in each language mode.
+- **Hero title polish:** the settings hero title uses the more restrained `1.55rem` size already present in the working tree, with matching responsive wrapping for the new companion note.
+- **README family positioning:** preserved and released the bilingual SnapVault family block and SnapVault Sync links in both README languages; repo roadmap now records the confirmed next-version requirements.
+- **Release consistency:** version metadata (`manifest.json`, `package.json`, `package-lock.json`, `versions.json`) and the committed `main.js` banner now align on 1.2.1. Added regression assertions so a stale committed bundle or mismatched version metadata fails the suite.
+- **Documentation calibration:** updated the release checklist, roadmap, usage-guide edition/scope notes, and added an explicit cleanup note for older 1.1.0 upload guides.
+- 13 test files / 66 tests pass; typecheck and production build pass. Desktop local/NAS, Alibaba Cloud OSS and S3 Beta behavior is unchanged. Mobile Backup remains a later-version direction, not part of 1.2.1.
+
 ## 1.2.0 — 2026-12-25 (SnapVault Backup)
 
 - Display name changed from SnapVault to **SnapVault Backup**; stable plugin `id` remains `snapvault-backup`, so existing installs, plans, credentials and recovery points update in place.

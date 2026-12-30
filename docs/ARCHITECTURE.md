@@ -1,6 +1,6 @@
 # Architecture
 
-The implementation follows the confirmed 1.0 scope: desktop-only, backups only while Obsidian is running, local folder + Alibaba Cloud OSS, no Baidu adapter, no end-to-end encryption.
+The implementation follows the desktop scope: backups run only while Obsidian is open; targets are local folders/NAS, Alibaba Cloud OSS, and S3-compatible object storage (Beta); there is no Baidu adapter, mobile backup, or end-to-end encryption in 1.2.1.
 
 ## Layers
 

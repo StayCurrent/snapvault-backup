@@ -13,7 +13,7 @@ describe("SnapVault identity and community-marketplace compliance", () => {
     expect(manifest.name).toBe("SnapVault Backup");
     expect(manifest.id).toBe("snapvault-backup");
     expect(manifest.isDesktopOnly).toBe(true);
-    expect(manifest.version).toBe("1.2.0");
+    expect(manifest.version).toBe("1.2.1");
     expect(manifest.author).toBe("StayCurrent");
     expect(manifest.authorUrl).toBe("https://github.com/StayCurrent");
     expect(typeof manifest.description).toBe("string");
@@ -54,7 +54,7 @@ describe("SnapVault identity and community-marketplace compliance", () => {
 
     const packageJson = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8")) as Record<string, unknown>;
     expect(packageJson.name).toBe("snapvault-backup");
-    expect(packageJson.version).toBe("1.2.0");
+    expect(packageJson.version).toBe("1.2.1");
     expect(packageJson.author).toBe("StayCurrent");
     expect(packageJson.funding).toBe("https://afdian.com/a/staycurrent");
     expect(packageJson.license).toBe("MIT");
@@ -99,5 +99,18 @@ describe("SnapVault identity and community-marketplace compliance", () => {
       // RGBA PNG: the tile has transparent rounded corners.
       expect(png[25]).toBe(6);
     }
+  });
+
+  it("keeps manifest, package, lockfile, versions mapping, and the committed bundle version aligned", async () => {
+    const manifest = JSON.parse(await fs.readFile(path.join(root, "manifest.json"), "utf8")) as { version: string; minAppVersion: string };
+    const pkg = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8")) as { version: string };
+    const lock = JSON.parse(await fs.readFile(path.join(root, "package-lock.json"), "utf8")) as { version: string; packages: Record<string, { version?: string }> };
+    const versions = JSON.parse(await fs.readFile(path.join(root, "versions.json"), "utf8")) as Record<string, string>;
+    const bundle = await fs.readFile(path.join(root, "main.js"), "utf8");
+    expect(pkg.version).toBe(manifest.version);
+    expect(lock.version).toBe(manifest.version);
+    expect(lock.packages[""]?.version).toBe(manifest.version);
+    expect(versions[manifest.version]).toBe(manifest.minAppVersion);
+    expect(bundle.startsWith(`/* SnapVault ${manifest.version} — MIT licensed. Built from source. */`)).toBe(true);
   });
 });

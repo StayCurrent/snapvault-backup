@@ -1,6 +1,6 @@
 # SnapVault Privacy Statement
 
-_Applies to SnapVault Backup 1.2.0. Last updated: 2026-12-25._
+_Applies to SnapVault Backup 1.2.1. Last updated: 2026-12-30._
 
 SnapVault is a local-first desktop plugin. The plugin authors do not operate a server and do not receive your vault, credentials, usage data, or crash reports.
 
@@ -18,6 +18,7 @@ Each backup manifest contains file paths relative to the vault, file sizes, inte
 
 - **Local target:** files and manifests are written only under the folder you select. No network call is made for this target.
 - **Alibaba Cloud OSS:** the selected files, manifests, object metadata and request authentication are sent over HTTPS only to the endpoint derived from your bucket and region or to the HTTPS endpoint you explicitly configured. The OSS account and Alibaba Cloud handle that copy under their terms. You choose bucket, region and prefix.
+- **S3-compatible object storage (Beta):** when you select this target, the selected files, manifests, object metadata and request authentication are sent over HTTPS to the configured bucket endpoint (the AWS S3 regional endpoint by default or your explicit HTTPS endpoint). The storage provider and its account handle that copy under their terms. You choose bucket, region, prefix and endpoint.
 - **Readable backup folders:** when enabled, each successful snapshot is also published under the same target as a folder named `YYYYMMDDHHmmssSSS_全量/` or `_增量/` (compact local date/time with milliseconds + backup type), e.g. `20261219172820123_全量/`. The existing “complete Markdown”/“complete all files” modes publish a complete `.md` tree (or every selected file) for every recovery point. The 0.6.3 delta choices publish the complete tree for full backups but only added or content-modified files for incrementals relative to the immediately previous snapshot; deletions/renames remain in the hidden checksummed manifest. All copies go to the same target and are not a new destination or recipient. Internal metadata/objects live under `.snapvault/` and are not shown in SnapVault's backup lists.
 
 ## Progress display
@@ -26,7 +27,7 @@ While a backup/verification/restore task is running, SnapVault shows a local pro
 - SnapVault has **no telemetry, analytics, ads, crash reporting, remote code loading, author server, or self-updater**.
 - Obsidian's own software update and community-plugin delivery are not part of SnapVault and follow Obsidian's policies.
 
-Backups in 1.1.2 are **not end-to-end encrypted**. The target stores note text, attachments, relative paths, device names and other manifest fields in readable form. Transport encryption and private bucket access control do not hide content from the cloud account or anyone who obtains its permissions. Use a local target if that is not acceptable.
+Backups in 1.2.1 are **not end-to-end encrypted**. The target stores note text, attachments, relative paths, device names and other manifest fields in readable form. Transport encryption and private bucket access control do not hide content from the cloud account or anyone who obtains its permissions. Use a local target if that is not acceptable.
 
 ## No payments or embedded advertising
 
@@ -36,19 +37,19 @@ Version 1.0.0 introduced the optional public support page through `manifest.json
 
 ## Credentials and local state
 
-- OSS AccessKey ID, AccessKey Secret and optional STS token are stored as one opaque value in Obsidian's `SecretStorage`, keyed per plan and local vault. SnapVault does not put them in `data.json`, manifests, objects, URLs or log messages. The OSS client sends the AccessKey ID in the `Authorization` header and a derived signature; the Secret is not transmitted.
-- Since 1.1.2, Export backup plans writes a local JSON file containing the selected plan names, destination configuration, backup scope, readable-folder mode, schedule and retention. **Credentials are excluded by default.** Only when the user explicitly enables the sensitive-credentials option does SnapVault read the selected OSS plans' stored AccessKey ID, AccessKey Secret and optional Security Token and write them as plain text into that JSON. A file exported with that option enabled must be protected like a password and deleted after import; SnapVault never uploads it or includes credentials in telemetry/logs. Export never includes backup contents, manifests, recovery history or local runtime state. You choose where your browser downloads the file; treat local filesystem paths and bucket/prefix names in it as private configuration.
-- On backup/verify/restore, the plugin reads the configured OSS secret into memory for that operation.
+- OSS AccessKey ID, AccessKey Secret and optional STS token are stored as one opaque value in Obsidian's `SecretStorage`, keyed per plan and local vault. The S3-compatible target uses the same credential fields for its Access Key ID, Secret Access Key and optional session token. SnapVault does not put them in `data.json`, manifests, objects, URLs or log messages. Each client sends the access key ID in its authenticated request header and a derived signature; the secret is not transmitted.
+- Since 1.1.0, Export backup plans writes a local JSON file containing the selected plan names, destination configuration, backup scope, readable-folder mode, schedule and retention. **Credentials are excluded by default.** Only when the user explicitly enables the sensitive-credentials option does SnapVault read the selected cloud plans' stored AccessKey ID, AccessKey Secret and optional Security Token and write them as plain text into that JSON. A file exported with that option enabled must be protected like a password and deleted after import; SnapVault never uploads it or includes credentials in telemetry/logs. Export never includes backup contents, manifests, recovery history or local runtime state. You choose where your browser downloads the file; treat local filesystem paths and bucket/prefix names in it as private configuration.
+- On backup/verify/restore, the plugin reads the configured cloud credential into memory for that operation.
 - Because `SecretStorage` has no delete method in the current API, removing a plan or switching it to local writes an empty value for that secret ID.
-- The runtime state file lives outside the vault (see README for per-OS locations). It contains device ID, device name, vault path, backup-set IDs, timestamps, error/status summaries and counters. It contains no OSS secret. When you uninstall the plugin, Obsidian may leave this state folder behind; you can delete the SnapVault folder under the stated OS location yourself.
+- The runtime state file lives outside the vault (see README for per-OS locations). It contains device ID, device name, vault path, backup-set IDs, timestamps, error/status summaries and counters. It contains no cloud secret. When you uninstall the plugin, Obsidian may leave this state folder behind; you can delete the SnapVault folder under the stated OS location yourself.
 - Backup targets and any copies you make are under your control. Deleting a plan does not delete previous backups.
 
 ## Permissions and access
 
 - The plugin can read the current vault through desktop filesystem APIs and only writes to backup targets you configure.
-- It does not access the clipboard, microphone, camera, shell, other vaults, or unrelated folders. A local target is restricted to the folder you choose; OSS is restricted by the RAM policy you grant.
-- The plugin makes no network request to any host other than the configured OSS endpoint. The connection test creates, reads and removes one probe object under the configured prefix.
+- It does not access the clipboard, microphone, camera, shell, other vaults, or unrelated folders. A local target is restricted to the folder you choose; cloud targets are restricted by the RAM policy or provider permissions you grant.
+- The plugin makes no network request to any host other than the configured OSS or S3-compatible endpoint. The connection test creates, reads and removes one probe object under the configured prefix.
 
 ## Contact
 
-This repository is the current project home. Report privacy questions through its issue tracker once the repository is published. Do not include vault contents or credentials in reports.
+This repository is the current project home. Report privacy questions through its issue tracker. Do not include vault contents or credentials in reports.

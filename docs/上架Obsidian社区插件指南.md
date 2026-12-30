@@ -1,5 +1,7 @@
 # SnapVault 上架 Obsidian 社区目录：1.1.0 完整提交指引
 
+> **历史参考：** 本文保留为 1.1.0 时期的社区目录提交指引。当前版本状态、兼容范围和发布物请以 [README](../README.md)、[CHANGELOG](../CHANGELOG.md)、[发布检查清单](RELEASE-CHECKLIST.md) 和 [Roadmap](ROADMAP.md) 为准；文中的版本号与文件名不代表最新发布。
+>
 > 核对日期：2026-12-19。流程依据 Obsidian 官方开发者文档当时版本；提交前可再次打开文末官方链接确认。
 >
 > 本文假设你已经注册 GitHub 与 Obsidian Community 账号，但还不熟悉要上传哪些文件、怎样创建仓库、Release 和提交。照着做即可。你不需要把 GitHub 密码、Obsidian 密码、OSS AccessKey 或令牌发给任何人。

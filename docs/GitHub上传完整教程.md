@@ -1,5 +1,7 @@
 # SnapVault 1.1.0：GitHub 上传完整教程（从零到可提交审核）
 
+> **历史参考：** 本文保留为 1.1.0 时期的 GitHub 上传教程。当前发布版本、文件名与校验请以 [README](../README.md)、[CHANGELOG](../CHANGELOG.md)、[发布检查清单](RELEASE-CHECKLIST.md) 和 [Roadmap](ROADMAP.md) 为准；不要再用文中的 1.1.0 文件名或版本号覆盖现已发布的更新版本。
+>
 > 面向不熟悉 GitHub 的维护者。目标：把你的 `snapvault` GitHub 仓库从当前的“只有 3 个安装附件”恢复为完整源码仓库，并准备好 Obsidian 审核所需的 Release。
 >
 > 本文日期：2026-12-20。所有页面名称以 GitHub 英文界面为准；如果浏览器显示中文，找对应含义的按钮即可。

@@ -10,6 +10,12 @@ Keep every recoverable point in time for your Obsidian vault.</p>
 <p align="center">定时备份 · 版本快照 · 校验恢复 · 导入导出 · 本地目录 / 阿里云 OSS<br>
 Scheduled backups · Versioned snapshots · Verified restore · Plan import &amp; export · Local folders / Alibaba Cloud OSS</p>
 
+> **SnapVault 家族｜分工明确，互不干扰，为你的知识库保驾护航。**  
+> **SnapVault Backup** 专注于**备份**：定时保存完整恢复点、校验数据并找回历史版本。需要让多台设备保持一致时，请配合使用家族插件 **[SnapVault Sync](https://github.com/StayCurrent/snapvault-sync)**；它专注于端到端加密的**同步**，不替代备份。Backup 不执行同步，Sync 不改写或删除 Backup 的恢复点，两者各司其职、互不干扰。
+>
+> **SnapVault family｜Clear roles, independent data, your vault safeguarded.**  
+> **SnapVault Backup** focuses on **backups**: scheduled recovery points, verification and restoring history. To keep multiple devices in step, use its family companion **[SnapVault Sync](https://github.com/StayCurrent/snapvault-sync)**; it focuses on end-to-end encrypted **sync** and is not a replacement for backups. Backup does not sync, and Sync does not overwrite or delete Backup recovery points. Each does its own job without interfering with the other.
+
 ## 产品介绍 / Introduction
 
 ### 🇨🇳 中文
@@ -46,7 +52,7 @@ Besides the native Alibaba Cloud OSS API, target type also offers **S3-compatibl
 <p align="center"><sub><strong>🇬🇧 English interface:</strong> the language switch, backup-plan workspace and new Import / Export actions stay on one line.<br>
 <strong>英文界面：</strong>语言切换、备份计划工作区与新的“导入 / 导出”按钮保持清晰的一行排版。</sub></p>
 
-> 主页中英文图按 SnapVault 当前实际样式与界面文案渲染，图中路径为演示值。 / Both homepage images are rendered previews using SnapVault’s current stylesheet and interface copy; paths shown are demo values.
+> 主页中英文图是界面预览，图中路径为演示值；插件实际界面可能包含后续新增的说明文字。 / The homepage images are illustrative interface previews with demo paths; the installed plugin may include later copy additions.
 
 ## 详细说明 / Detailed Guide
 
@@ -107,6 +113,8 @@ SnapVault 由 **StayCurrent** 独立开发，采用 MIT 开源协议。如果它
 ### 更多文档
 
 - [中文使用指南](docs/使用指南.md)：安装、备份计划、OSS 配置、恢复与常见问题
+- [SnapVault Sync：家族同步插件](https://github.com/StayCurrent/snapvault-sync)：端到端加密的多设备同步；与 Backup 独立运行
+- [Roadmap](docs/ROADMAP.md)：后续版本方向与已记录需求
 - [隐私说明](PRIVACY.md) · [安全说明](SECURITY.md) · [OSS 最小权限策略模板](docs/OSS-RAM-POLICY.md)
 - [更新日志](CHANGELOG.md) · [架构说明](docs/ARCHITECTURE.md) · [上架指引](docs/上架Obsidian社区插件指南.md) · [赞助与 Funding 配置](docs/赞助与Funding链接指南.md)
 
@@ -162,6 +170,8 @@ SnapVault is independently developed by **StayCurrent** under the MIT License. I
 ### More documentation
 
 - [User guide (Chinese)](docs/使用指南.md)
+- [SnapVault Sync: family sync plugin](https://github.com/StayCurrent/snapvault-sync) — end-to-end encrypted multi-device sync, independent of Backup
+- [Roadmap](docs/ROADMAP.md) — next-version direction and recorded requirements
 - [Privacy policy](PRIVACY.md) · [Security](SECURITY.md) · [OSS least-privilege RAM policy template](docs/OSS-RAM-POLICY.md)
 - [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Funding setup guide (Chinese)](docs/赞助与Funding链接指南.md)
 
