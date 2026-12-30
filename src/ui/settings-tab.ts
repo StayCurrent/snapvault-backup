@@ -128,7 +128,7 @@ export class SnapVaultSettingTab extends PluginSettingTab {
     });
     brand.createDiv({ cls: "snapvault-eyebrow", text: "OBSIDIAN BACKUP SUITE" });
     const titleRow = brand.createDiv({ cls: "snapvault-title-row" });
-    this.renderSettingHeading(titleRow, "SnapVault", "snapvault-brand-heading");
+    this.renderSettingHeading(titleRow, tr("备份概览", "Backup overview"), "snapvault-brand-heading");
     const version = (this.plugin.manifest as { version?: string } | undefined)?.version ?? "0.3.0";
     titleRow.createSpan({ cls: "snapvault-version", text: `v${version}` });
     hero.createEl("p", { cls: "snapvault-subtitle", text: "为你的第二大脑，守住每一个时间点。" });

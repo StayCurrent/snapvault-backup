@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 — 2026-12-30 (SnapVault Backup；开发完成，待发布)
+
+- **Settings headings:** removed the plugin name from settings headings on desktop and mobile. The desktop hero title and the mobile settings page heading now use the neutral localized heading "备份概览 / Backup overview"; Obsidian's settings tab and sidebar still show the plugin name normally.
+- **Regression coverage:** added static assertions that the desktop and mobile settings headings do not contain SnapVault.
+- **Verification:** 18 test files / 93 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.1. Not yet published; 1.3.0 remains the latest GitHub release.
+
 ## 1.3.0 — 2026-12-30 (SnapVault Backup)
 
 - **Unified desktop/mobile entry:** `main.js` is now the universal, pure-Web entry (browser platform) and `desktop.js` is the desktop implementation (Node platform). On desktop, `main.js` dynamically requires `desktop.js` with a `Module._load` fallback for isolated `obsidian` modules; mobile never loads Node file/path/crypto modules. `manifest.json` now sets `isDesktopOnly: false`.

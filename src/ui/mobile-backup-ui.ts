@@ -25,7 +25,7 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
     containerEl.empty();
     containerEl.addClass("snapvault-settings", "snapvault-mobile-settings");
     const page = containerEl.createDiv({ cls: "snapvault-mobile-page" });
-    const heading = new Setting(page).setName("SnapVault Backup").setHeading();
+    const heading = new Setting(page).setName(tr("备份概览", "Backup overview")).setHeading();
     heading.settingEl.addClass("snapvault-mobile-heading");
     page.createEl("p", {
       cls: "snapvault-mobile-lead",

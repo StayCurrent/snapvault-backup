@@ -193,4 +193,13 @@ describe("settings hero logo isolation and collapsible plan cards", () => {
     expect(css).toMatch(/\.snapvault-hero-companion\s*\{[^}]*border-left:\s*3px solid var\(--sv-accent\)/s);
     expect(css).toMatch(/\.snapvault-hero-companion\s*\{[^}]*overflow-wrap:\s*anywhere/s);
   });
+
+  it("avoids including the plugin name in settings headings", async () => {
+    const desktopUi = await fs.readFile(path.join(root, "src", "ui", "settings-tab.ts"), "utf8");
+    const mobileUi = await fs.readFile(path.join(root, "src", "ui", "mobile-backup-ui.ts"), "utf8");
+    expect(desktopUi).toContain('this.renderSettingHeading(titleRow, tr("备份概览", "Backup overview"), "snapvault-brand-heading")');
+    expect(desktopUi).not.toMatch(/renderSettingHeading\([^\n]*"SnapVault(?: Backup)?"/);
+    expect(mobileUi).toContain('new Setting(page).setName(tr("备份概览", "Backup overview")).setHeading()');
+    expect(mobileUi).not.toMatch(/setName\([^\n]*(?:SnapVault|snapvault-backup)[^\n]*\)\.setHeading\(\)/);
+  });
 });
