@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parsePlanExport, serializePlanExport } from "../src/core/plan-transfer";
 import { createBackupPlan } from "../src/core/settings";
 import type { BackupPlan } from "../src/core/types";
-import SnapVaultPlugin from "../src/main";
+import SnapVaultPlugin from "../src/desktop-main";
 import { FileSystemAdapter, Notice } from "./mocks/obsidian";
 import { exists, makeTempDir, readText, removeTempDir, writeFiles } from "./helpers";
 

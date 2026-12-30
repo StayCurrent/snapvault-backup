@@ -3,60 +3,21 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { sha256Hex } from "./codec";
 import { describeError, errorCode, throwIfAborted, SnapVaultError } from "./errors";
-import { normalizeSlashes } from "./path-utils";
+import { shouldIncludeVaultPath } from "./source-rules";
+import type { BackupSourceFile, VaultSource } from "./source-types";
+import { normalizeSlashes } from "./storage-paths";
 import type { BackupProfile, SnapshotFileEntry } from "./types";
 
-export interface SourceFile {
-  path: string;
+export { shouldIncludeVaultPath } from "./source-rules";
+
+export interface SourceFile extends BackupSourceFile {
   absolutePath: string;
-  size: number;
-  mtimeMs: number;
 }
 
 export interface SourceTree {
   files: SourceFile[];
   directories: string[];
   warnings: string[];
-}
-
-const SYSTEM_JUNK = new Set(["Thumbs.db", "desktop.ini", ".DS_Store", "._.DS_Store"]);
-const EPHEMERAL_OBSIDIAN_TOP_LEVEL = new Set(["cache", "logs", "tmp", "workspace.json", "workspace-mobile.json"]);
-
-/**
- * Decides whether a vault-relative path is in the selected backup profile.
- * Hidden configuration and the vault trash are never included by default.
- */
-export function shouldIncludeVaultPath(relative: string, profile: BackupProfile, isDirectory = false): boolean {
-  if (!relative) return true;
-  const segments = relative.split("/");
-  const name = segments[segments.length - 1] ?? "";
-  if (!isDirectory && SYSTEM_JUNK.has(name)) return false;
-  if (segments[0] === ".trash") return false;
-  if (profile === "notes") {
-    return !segments.some((segment) => segment.startsWith("."));
-  }
-
-  // notes-and-settings: ordinary notes plus a conservative, non-secret subset of .obsidian.
-  if (segments[0] !== ".obsidian") {
-    return !segments.some((segment) => segment.startsWith("."));
-  }
-  const rest = segments.slice(1);
-  if (rest.some((segment) => segment.startsWith("."))) return false;
-  if (rest.length === 0) return isDirectory;
-  const top = rest[0];
-  if (!top || EPHEMERAL_OBSIDIAN_TOP_LEVEL.has(top)) return false;
-  if (top === "plugins") {
-    // Never back up SnapVault itself. If a backup copy containing its own plugin
-    // is later opened as a vault, an old bundled copy must not start backing up
-    // again (and must not overwrite the real vault's backup target).
-    if (rest.length >= 2 && (rest[1] === "snapvault-backup" || rest[1] === "snapvault")) return false;
-    // .obsidian/plugins/<id>/data.json can contain API tokens and credentials.
-    if (rest.length === 3 && rest[2] === "data.json") return false;
-    if (rest.slice(1).some((segment) => segment === "cache" || segment === "tmp" || segment === "node_modules")) {
-      return false;
-    }
-  }
-  return true;
 }
 
 export async function scanVaultTree(
@@ -189,4 +150,12 @@ export async function readSourceFile(
     "UNSTABLE_FILE",
     `文件在备份期间持续变化，无法取得稳定副本：${file.path}。请稍后重试，或将频繁变化的文件排除。`,
   );
+}
+
+/** Desktop adapter around the Node filesystem scanner used by the shared backup engine. */
+export function createFsBackupSource(rootDir: string): VaultSource {
+  return {
+    scan: (profile, options) => scanVaultTree(rootDir, profile, options),
+    read: (file, signal) => readSourceFile(file as SourceFile, signal),
+  };
 }

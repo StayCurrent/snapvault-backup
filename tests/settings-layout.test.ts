@@ -60,7 +60,7 @@ describe("settings hero logo isolation and collapsible plan cards", () => {
     const overlay = await fs.readFile(path.join(root, "src", "ui", "progress-overlay.ts"), "utf8");
     const planUi = await fs.readFile(path.join(root, "src", "ui", "plan-modal.ts"), "utf8");
     const css = await fs.readFile(path.join(root, "styles.css"), "utf8");
-    const main = await fs.readFile(path.join(root, "src", "main.ts"), "utf8");
+    const main = await fs.readFile(path.join(root, "src", "desktop-main.ts"), "utf8");
     const source = await fs.readFile(path.join(root, "src", "core", "source.ts"), "utf8");
     const restore = await fs.readFile(path.join(root, "src", "core", "restore.ts"), "utf8");
 
@@ -113,7 +113,7 @@ describe("settings hero logo isolation and collapsible plan cards", () => {
     const ui = await fs.readFile(path.join(root, "src", "ui", "settings-tab.ts"), "utf8");
     const modal = await fs.readFile(path.join(root, "src", "ui", "plan-transfer-modal.ts"), "utf8");
     const transfer = await fs.readFile(path.join(root, "src", "core", "plan-transfer.ts"), "utf8");
-    const main = await fs.readFile(path.join(root, "src", "main.ts"), "utf8");
+    const main = await fs.readFile(path.join(root, "src", "desktop-main.ts"), "utf8");
     const planModal = await fs.readFile(path.join(root, "src", "ui", "plan-modal.ts"), "utf8");
     const css = await fs.readFile(path.join(root, "styles.css"), "utf8");
     expect(ui).toContain('cls: "snapvault-btn is-secondary snapvault-plan-transfer-btn snapvault-import-control"');
@@ -182,7 +182,13 @@ describe("settings hero logo isolation and collapsible plan cards", () => {
     expect(hero.match(/cls: "snapvault-hero-companion"/g)).toHaveLength(1);
     expect(hero).toContain("SnapVault Backup 专注于定时备份与历史恢复点；如果你需要端到端加密的多设备同步，请使用 SnapVault Sync 插件。");
     expect(hero).toContain("SnapVault Backup focuses on scheduled backups and historical recovery points. For end-to-end encrypted multi-device sync, use the SnapVault Sync plugin.");
-    expect(hero.indexOf("snapvault-hero-lead.is-english")).toBeLessThan(hero.indexOf("snapvault-hero-companion"));
+    // Only the current language is rendered: one lead element, no bilingual extra paragraph.
+    expect(hero.match(/cls: "snapvault-hero-lead"/g)).toHaveLength(1);
+    expect(hero).toMatch(/cls: "snapvault-hero-lead",\s*text: tr\(/s);
+    expect(hero).not.toContain("is-english");
+    expect(hero).not.toContain("getUiLanguage");
+    expect(hero).toContain("一款面向 Obsidian 库的定时备份插件");
+    expect(hero).toContain("A scheduled backup plugin for your Obsidian vault.");
     expect(hero.indexOf("snapvault-hero-companion")).toBeLessThan(hero.indexOf("snapvault-hero-chips"));
     expect(css).toMatch(/\.snapvault-hero-companion\s*\{[^}]*border-left:\s*3px solid var\(--sv-accent\)/s);
     expect(css).toMatch(/\.snapvault-hero-companion\s*\{[^}]*overflow-wrap:\s*anywhere/s);

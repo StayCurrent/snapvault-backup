@@ -3,8 +3,8 @@ import { describeError, SnapVaultError } from "../core/errors";
 import { parsePlanExport } from "../core/plan-transfer";
 import { selectExpiredSnapshots } from "../core/retention";
 import type { BackupPlan } from "../core/types";
-import { getUiLanguage, localizeDom, localizeText, tr } from "../i18n";
-import type SnapVaultPlugin from "../main";
+import { localizeDom, localizeText, tr } from "../i18n";
+import type SnapVaultPlugin from "../desktop-main";
 import { BackupNowModal } from "./backup-now-modal";
 import { ConfirmModal } from "./confirm-modal";
 import {
@@ -134,16 +134,11 @@ export class SnapVaultSettingTab extends PluginSettingTab {
     hero.createEl("p", { cls: "snapvault-subtitle", text: "为你的第二大脑，守住每一个时间点。" });
     hero.createEl("p", {
       cls: "snapvault-hero-lead",
-      text: "一款面向 Obsidian 库的定时备份插件，支持全量备份、增量备份，可自定义备份策略。备份目标支持本地目录、阿里云 OSS 等远程存储，同时支持自动清理过期备份，守护你的笔记文件，降低文件丢失风险。",
+      text: tr(
+        "一款面向 Obsidian 库的定时备份插件，支持全量备份、增量备份，可自定义备份策略。备份目标支持本地目录、阿里云 OSS 等远程存储，同时支持自动清理过期备份，守护你的笔记文件，降低文件丢失风险。",
+        "A scheduled backup plugin for your Obsidian vault. It supports full backup and incremental backup with customizable backup rules. You can back up your vault to local folders, remote storage such as Alibaba Cloud OSS, and set automatic cleanup for outdated backups to protect your notes from data loss.",
+      ),
     });
-    if (getUiLanguage() === "zh") {
-      // Chinese mode shows the bilingual introduction. English mode already
-      // translated the main lead above, so do not repeat the same paragraph.
-      hero.createEl("p", {
-        cls: "snapvault-hero-lead is-english",
-        text: "A scheduled backup plugin for your Obsidian vault. It supports full backup and incremental backup with customizable backup rules. You can back up your vault to local folders, remote storage such as Alibaba Cloud OSS, and set automatic cleanup for outdated backups to protect your notes from data loss.",
-      });
-    }
     hero.createEl("p", {
       cls: "snapvault-hero-companion",
       text: tr(
@@ -474,7 +469,7 @@ export class SnapVaultSettingTab extends PluginSettingTab {
     new BackupNowModal(this.app, this.plugin, plan, () => this.display()).open();
   }
 
-  private updateStats(active: import("../main").ActiveTask | null): void {
+  private updateStats(active: import("../desktop-main").ActiveTask | null): void {
     if (!this.statsRefs) return;
     const plans = this.plugin.settings.plans;
     const enabled = plans.filter((plan) => plan.enabled).length;

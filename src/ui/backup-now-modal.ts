@@ -1,6 +1,6 @@
 import { App, Modal, Notice, setIcon } from "obsidian";
 import type { BackupMode, BackupPlan } from "../core/types";
-import type SnapVaultPlugin from "../main";
+import type SnapVaultPlugin from "../desktop-main";
 import { localizeDom, tr } from "../i18n";
 import { targetLabel } from "./format";
 

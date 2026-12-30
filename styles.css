@@ -216,14 +216,6 @@
   line-height: 1.65;
 }
 
-.snapvault-hero-lead.is-english {
-  margin-top: 6px;
-  max-width: 720px;
-  color: var(--text-faint, var(--text-muted));
-  font-size: 0.75rem;
-  line-height: 1.58;
-}
-
 .snapvault-hero-companion {
   margin: 14px 0 0;
   max-width: 760px;
@@ -2126,4 +2118,216 @@
     min-width: 0;
   }
 
+}
+
+/* ── Mobile (OSS / S3 only) ─────────────────────────────────────────── */
+
+.snapvault-mobile-settings {
+  max-width: 820px;
+}
+
+.snapvault-mobile-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.snapvault-mobile-page > .setting-item {
+  border-top: none;
+  padding: 6px 0;
+}
+
+.snapvault-mobile-heading.setting-item {
+  padding: 0;
+  margin: 0;
+}
+
+.snapvault-mobile-heading .setting-item-name {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.snapvault-mobile-lead {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small, 0.88rem);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-empty {
+  padding: 22px 16px;
+  border: 1px dashed var(--sv-border);
+  border-radius: 14px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small, 0.88rem);
+  text-align: center;
+}
+
+.snapvault-mobile-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--sv-warning) 30%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sv-warning) 10%, transparent);
+  color: var(--sv-warning);
+  font-size: var(--font-ui-small, 0.88rem);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-warning-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding-top: 2px;
+}
+
+.snapvault-mobile-warning-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.snapvault-mobile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px;
+  border: 1px solid var(--sv-border);
+  border-radius: 14px;
+  background: var(--background-primary);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.snapvault-mobile-card-head {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.snapvault-mobile-card-title {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.snapvault-mobile-card-title strong {
+  display: block;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-card-title small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.snapvault-mobile-badge {
+  flex: 0 1 auto;
+  max-width: 100%;
+  padding: 2px 9px;
+  border: 1px solid var(--sv-border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: var(--background-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-badge.is-ok {
+  border-color: color-mix(in srgb, var(--sv-ok) 32%, transparent);
+  background: color-mix(in srgb, var(--sv-ok) 10%, transparent);
+  color: var(--sv-ok);
+}
+
+.snapvault-mobile-badge.is-active {
+  border-color: color-mix(in srgb, var(--sv-accent) 36%, transparent);
+  background: var(--sv-accent-soft);
+  color: var(--sv-accent-strong);
+}
+
+.snapvault-mobile-badge.is-warning {
+  border-color: color-mix(in srgb, var(--sv-warning) 32%, transparent);
+  background: color-mix(in srgb, var(--sv-warning) 10%, transparent);
+  color: var(--sv-warning);
+}
+
+.snapvault-mobile-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small, 0.88rem);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-muted {
+  margin: 0;
+  color: var(--text-faint, var(--text-muted));
+  font-size: 0.8rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-error {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--sv-error) 26%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sv-error) 8%, transparent);
+  color: var(--sv-error);
+  font-size: var(--font-ui-small, 0.88rem);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-actions.setting-item {
+  border-top: 1px solid var(--sv-border);
+  padding: 10px 0 0;
+  margin: 2px 0 0;
+}
+
+.snapvault-mobile-actions .setting-item-control {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.snapvault-mobile-actions .setting-item-control button {
+  height: auto;
+  min-height: 30px;
+  padding: 4px 10px;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.snapvault-mobile-editor {
+  max-width: 100%;
+}
+
+.snapvault-mobile-editor .setting-item-name {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .snapvault-mobile-card {
+    padding: 12px;
+  }
+
+  .snapvault-mobile-actions .setting-item-info {
+    display: none;
+  }
+
+  .snapvault-mobile-actions .setting-item-control {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }

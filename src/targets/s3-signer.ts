@@ -1,4 +1,4 @@
-import { createHash, createHmac } from "node:crypto";
+import { hmacSha256Bytes, hmacSha256Hex, sha256Hex, utf8ToBytes } from "../core/codec";
 
 export interface S3SignInput {
   method: string;
@@ -14,12 +14,8 @@ export interface S3SignInput {
   dateStamp: string;
 }
 
-function hmac(key: string | Buffer, value: string): Buffer {
-  return createHmac("sha256", key).update(value, "utf8").digest();
-}
-
 export function sha256Payload(data: Uint8Array): string {
-  return createHash("sha256").update(data).digest("hex");
+  return sha256Hex(data);
 }
 
 export function s3AmzDate(date: Date): { amzDate: string; dateStamp: string } {
@@ -43,17 +39,18 @@ export function signS3Request(input: S3SignInput): string {
     input.payloadHash,
   ].join("\n");
   const scope = `${input.dateStamp}/${input.region}/s3/aws4_request`;
+  const canonicalRequestHash = sha256Hex(canonicalRequest);
   const stringToSign = [
     "AWS4-HMAC-SHA256",
     input.amzDate,
     scope,
-    createHash("sha256").update(canonicalRequest, "utf8").digest("hex"),
+    canonicalRequestHash,
   ].join("\n");
-  const kDate = hmac(`AWS4${input.accessKeySecret}`, input.dateStamp);
-  const kRegion = hmac(kDate, input.region);
-  const kService = hmac(kRegion, "s3");
-  const kSigning = hmac(kService, "aws4_request");
-  const signature = createHmac("sha256", kSigning).update(stringToSign, "utf8").digest("hex");
+  const kDate = hmacSha256Bytes(utf8ToBytes(`AWS4${input.accessKeySecret}`), input.dateStamp);
+  const kRegion = hmacSha256Bytes(kDate, input.region);
+  const kService = hmacSha256Bytes(kRegion, "s3");
+  const kSigning = hmacSha256Bytes(kService, "aws4_request");
+  const signature = hmacSha256Hex(kSigning, stringToSign);
   return `AWS4-HMAC-SHA256 Credential=${input.accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
 }
 

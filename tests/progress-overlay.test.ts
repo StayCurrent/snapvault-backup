@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ActiveTask } from "../src/main";
+import type { ActiveTask } from "../src/desktop-main";
 import { taskProgressPercent } from "../src/ui/progress-overlay";
 
 function task(overrides: Partial<ActiveTask>): ActiveTask {

@@ -1,6 +1,6 @@
 import { throwIfAborted, SnapVaultError } from "./errors";
 import { isBackupFolderName, validateManifestShape } from "./format";
-import { validateVaultRelativePath } from "./path-utils";
+import { validateVaultRelativePath } from "./storage-paths";
 import type { BackupRepository } from "./repository";
 import type {
   BackupProgress,

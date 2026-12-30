@@ -1,4 +1,4 @@
-import type { ActiveTask } from "../main";
+import type { ActiveTask } from "../desktop-main";
 import { formatLocalDateTime, profileLabel } from "../core/format";
 import { nextScheduledAt } from "../core/schedule";
 import type {
@@ -28,7 +28,8 @@ export function formatBytes(bytes: number | undefined): string {
 
 export function targetLabel(target: TargetConfig): string {
   if (target.kind === "local") return `${tr("备份到的目标文件夹", "Backup destination folder")} · ${target.path}`;
-  return `Alibaba Cloud OSS · ${target.bucket}${target.prefix ? `/${target.prefix}` : ""} · ${target.region}`;
+  const provider = target.provider === "s3" ? tr("S3 兼容对象存储", "S3-compatible storage") : "Alibaba Cloud OSS";
+  return `${provider} · ${target.bucket}${target.prefix ? `/${target.prefix}` : ""} · ${target.region}`;
 }
 
 export function durationLabel(span: TimeSpan): string {

@@ -26,5 +26,6 @@ jobs:
           name: snapvault-backup-dist
           path: |
             main.js
+            desktop.js
             manifest.json
             styles.css

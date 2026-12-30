@@ -4,7 +4,7 @@ import { describeError } from "../core/errors";
 import { formatDateTimeCompact, makeBackupFolderName, profileLabel, snapshotIdMode, snapshotIdTime } from "../core/format";
 import type { BackupRepository, DiscoveredSet } from "../core/repository";
 import type { SnapshotManifest } from "../core/types";
-import type SnapVaultPlugin from "../main";
+import type SnapVaultPlugin from "../desktop-main";
 import { getUiLanguage, localizeDom, localizeText, tr } from "../i18n";
 import { activeDescription, formatBytes, formatDateTime, targetLabel } from "./format";
 

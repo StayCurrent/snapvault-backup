@@ -1,7 +1,7 @@
 import { makeBackupFolderName, makeManifest, makeSnapshotId, type UnsignedManifest } from "./format";
 import { throwIfAborted } from "./errors";
 import { BackupRepository } from "./repository";
-import { readSourceFile, scanVaultTree } from "./source";
+import type { VaultSource } from "./source-types";
 import type {
   BackupMode,
   BackupProfile,
@@ -16,7 +16,7 @@ import type { StorageTarget } from "../targets/target";
 export interface BackupEngineOptions {
   target: StorageTarget;
   backupSetId: string;
-  vaultRoot: string;
+  source: VaultSource;
   profile: BackupProfile;
   deviceId: string;
   deviceName: string;
@@ -52,7 +52,7 @@ export class BackupEngine {
   }
 
   async run(requestedMode: BackupMode): Promise<BackupRunResult> {
-    const { signal, target, backupSetId, deviceName, deviceId, profile, vaultRoot } = this.options;
+    const { signal, target, backupSetId, deviceName, deviceId, profile, source } = this.options;
     throwIfAborted(signal);
     this.progress({ phase: "preparing" });
     await this.repo.ensureSet(deviceName);
@@ -62,7 +62,7 @@ export class BackupEngine {
     const previousByPath = new Map((previous?.files ?? []).map((entry) => [entry.path, entry]));
 
     this.progress({ phase: "scanning" });
-    const tree = await scanVaultTree(vaultRoot, profile, { signal });
+    const tree = await source.scan(profile, { signal });
     const warnings = [...tree.warnings];
     const entries: SnapshotFileEntry[] = [];
     const knownRemoteHashes = new Set((previous?.files ?? []).map((entry) => entry.hash));
@@ -85,7 +85,7 @@ export class BackupEngine {
         entry = { ...prior };
         runStats.reusedObjects += 1;
       } else {
-        const read = await readSourceFile(file, signal);
+        const read = await source.read(file, signal);
         if (read === null) {
           warnings.push(`文件在扫描后消失或不再是普通文件，未纳入本次快照：${file.path}`);
           processed += 1;

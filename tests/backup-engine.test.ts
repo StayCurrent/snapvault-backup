@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BackupEngine } from "../src/core/backup-engine";
+import { createFsBackupSource } from "../src/core/source";
 import { BackupRepository, snapshotsPrefix } from "../src/core/repository";
 import { restoreSnapshot } from "../src/core/restore";
 import { verifySnapshotDeep } from "../src/core/verification";
@@ -46,7 +47,7 @@ describe("backup engine with a local target", () => {
     return new BackupEngine({
       target: targetOverride,
       backupSetId: SET_ID,
-      vaultRoot: vault,
+      source: createFsBackupSource(vault),
       profile,
       deviceId: "device-test",
       deviceName: "Test Device",
@@ -210,7 +211,7 @@ describe("backup engine with a local target", () => {
     const full = await new BackupEngine({
       target,
       backupSetId: SET_ID,
-      vaultRoot: vault,
+      source: createFsBackupSource(vault),
       profile: "notes",
       deviceId: "device-test",
       deviceName: "Test Device",
@@ -305,7 +306,7 @@ describe("failure atomicity", () => {
     return new BackupEngine({
       target: storage,
       backupSetId: SET_ID,
-      vaultRoot: vault,
+      source: createFsBackupSource(vault),
       profile: "notes",
       deviceId: "device-test",
       deviceName: "Test Device",

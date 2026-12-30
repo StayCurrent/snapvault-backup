@@ -6,7 +6,7 @@ import {
   storageKeySegments,
   validateBucketName,
   validateOssRegion,
-} from "../core/path-utils";
+} from "../core/storage-paths";
 import type { OssCredential, OssTargetConfig } from "../core/types";
 import { headerValue, type HttpRequest, type HttpResponse, type HttpTransport } from "./http";
 import {
@@ -133,7 +133,7 @@ export class OssTarget implements StorageTarget {
     this.clock = clock;
     this.origin = normalizeEndpoint(config.endpoint, bucket, region, this.provider);
     this.remotePrefix = prefix ? `${prefix}/` : "";
-    this.description = `阿里云 OSS：${bucket}${prefix ? `/${prefix}` : ""}（${region}）`;
+    this.description = `${this.provider === "s3" ? "S3 兼容对象存储" : "阿里云 OSS"}：${bucket}${prefix ? `/${prefix}` : ""}（${region}）`;
   }
 
   private remoteKey(key: string, allowEmpty = false): string {

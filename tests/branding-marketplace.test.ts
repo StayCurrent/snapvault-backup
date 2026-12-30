@@ -12,8 +12,8 @@ describe("SnapVault identity and community-marketplace compliance", () => {
     const manifest = JSON.parse(await fs.readFile(path.join(root, "manifest.json"), "utf8")) as Record<string, unknown>;
     expect(manifest.name).toBe("SnapVault Backup");
     expect(manifest.id).toBe("snapvault-backup");
-    expect(manifest.isDesktopOnly).toBe(true);
-    expect(manifest.version).toBe("1.2.1");
+    expect(manifest.isDesktopOnly).toBe(false);
+    expect(manifest.version).toBe("1.3.0");
     expect(manifest.author).toBe("StayCurrent");
     expect(manifest.authorUrl).toBe("https://github.com/StayCurrent");
     expect(typeof manifest.description).toBe("string");
@@ -54,7 +54,7 @@ describe("SnapVault identity and community-marketplace compliance", () => {
 
     const packageJson = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8")) as Record<string, unknown>;
     expect(packageJson.name).toBe("snapvault-backup");
-    expect(packageJson.version).toBe("1.2.1");
+    expect(packageJson.version).toBe("1.3.0");
     expect(packageJson.author).toBe("StayCurrent");
     expect(packageJson.funding).toBe("https://afdian.com/a/staycurrent");
     expect(packageJson.license).toBe("MIT");
@@ -70,7 +70,7 @@ describe("SnapVault identity and community-marketplace compliance", () => {
     expect(SNAPVAULT_ICON_SVG).not.toContain("stroke=");
     expect(SNAPVAULT_ICON_SVG).not.toContain("<svg");
 
-    const main = await fs.readFile(path.join(root, "src", "main.ts"), "utf8");
+    const main = await fs.readFile(path.join(root, "src", "desktop-main.ts"), "utf8");
     const settingsUi = await fs.readFile(path.join(root, "src", "ui", "settings-tab.ts"), "utf8");
     expect(main).toContain("addIcon(SNAPVAULT_ICON_ID, SNAPVAULT_ICON_SVG)");
     expect(main).toContain("this.addRibbonIcon(SNAPVAULT_ICON_ID");

@@ -1,5 +1,5 @@
 import { setIcon } from "obsidian";
-import type { ActiveTask } from "../main";
+import type { ActiveTask } from "../desktop-main";
 import { tr } from "../i18n";
 import { phaseLabel } from "./format";
 

@@ -4,22 +4,25 @@ SnapVault handles valuable notes and cloud credentials. Please report suspected 
 
 Until a dedicated security contact is published with the repository, use the hosting platform's private vulnerability-reporting feature for this repository.
 
-## Security model in 1.2.1
+## Security model in 1.3.0
 
-- Desktop-only Obsidian plugin; no mobile support.
+- Obsidian plugin for desktop and mobile (Android/iOS). Mobile supports only Alibaba Cloud OSS and S3-compatible object storage; local/NAS targets remain desktop-only.
+- `main.js` is the universal pure-Web entry; desktop-only Node code lives in `desktop.js` and is loaded dynamically only when `Platform.isDesktopApp`. Mobile never executes Node file/path/crypto modules.
 - No telemetry, no author server, no remote code, no auto-updater.
 - Alibaba Cloud OSS uses HTTPS with Signature V1 and `Content-MD5`; S3-compatible storage (Beta) uses HTTPS with AWS Signature V4. Per-plan credentials are stored in Obsidian `SecretStorage`.
 - Backups are not end-to-end encrypted. See [PRIVACY.md](PRIVACY.md).
 - Manifests are checksummed over canonical JSON. Restore validates the manifest, rejects unsafe relative paths, stages outside the destination, and verifies every selected object's SHA-256 and size before publishing.
+- Mobile restore stages every object in a hidden folder inside the current vault, verifies SHA-256 and size, refuses existing or hidden destinations, and only then renames the staging folder to a new visible folder. Failures clean staging and leave existing notes untouched.
+- Mobile plans/runtime are stored in per-vault localStorage without credentials; credentials remain in Obsidian SecretStorage. New-device restore discovers recovery points from the target with the configured credentials.
 - Retention validates all active manifests before deletion, moves expired manifests to trash first, protects referenced objects, and deletes unreferenced objects only after a second grace period.
 
 ## Out of scope
 
-- A compromised desktop, a malicious plugin with vault read access, or a compromised Obsidian installation.
+- A compromised desktop or mobile device, a malicious plugin with vault read access, or a compromised Obsidian installation.
 - A cloud account or RAM credential that can read/delete the backup prefix. Use least privilege and provider-side versioning/lifecycle controls if you need protection from credential misuse.
 - Lost SecretStorage keys or lost device state; backups remain on the target and can be discovered from a new device with target credentials.
 - Availability while Obsidian is closed or offline.
 
 ## Hardening checklist before public release
 
-Hardening still required: live OSS and S3 verification, desktop UI testing, independent review of the OSS signer, and dependency/license review.
+Hardening still required: live OSS and S3 verification on desktop and real mobile devices, mobile/desktop UI acceptance testing, independent review of the signers, and dependency/license review.

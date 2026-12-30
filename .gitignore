@@ -2,6 +2,7 @@ node_modules/
 .npm-cache/
 coverage/
 main.js
+desktop.js
 *.log
 .DS_Store
 Thumbs.db

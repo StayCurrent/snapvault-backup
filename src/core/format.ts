@@ -1,6 +1,6 @@
 import { randomHex, sha256Hex, stableStringify } from "./codec";
 import { SnapVaultError } from "./errors";
-import { validateVaultRelativePath } from "./path-utils";
+import { validateVaultRelativePath } from "./storage-paths";
 import type {
   BackupMode,
   BackupProfile,

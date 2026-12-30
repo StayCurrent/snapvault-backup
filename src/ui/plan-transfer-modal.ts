@@ -3,7 +3,7 @@ import { describeError } from "../core/errors";
 import { serializePlanExport } from "../core/plan-transfer";
 import type { BackupPlan, OssCredential } from "../core/types";
 import { localizeDom, localizeText, tr } from "../i18n";
-import type SnapVaultPlugin from "../main";
+import type SnapVaultPlugin from "../desktop-main";
 import { targetLabel } from "./format";
 
 /** Choose plans/subset, then download JSON; sensitive credentials are opt-in and off by default. */

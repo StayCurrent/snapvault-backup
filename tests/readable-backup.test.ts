@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BackupEngine } from "../src/core/backup-engine";
+import { createFsBackupSource } from "../src/core/source";
 import { makeBackupFolderName } from "../src/core/format";
 import {
   deleteReadableBackupFolder,
@@ -48,7 +49,7 @@ describe("timestamped readable backup folders", () => {
     return new BackupEngine({
       target,
       backupSetId: SET_ID,
-      vaultRoot: vault,
+      source: createFsBackupSource(vault),
       profile: "notes",
       deviceId: "device-test",
       deviceName: "Test Device",

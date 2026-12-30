@@ -1,0 +1,247 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import type { Plugin } from "obsidian";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { sha256Hex } from "../src/core/codec";
+import { createMobileBackupPlan } from "../src/core/mobile-plan";
+import type { BackupPlan, OssTargetConfig } from "../src/core/types";
+import { SecretCredentialStore } from "../src/platform/credential-store";
+import { LocalTarget } from "../src/targets/local-target";
+import { MobileBackupController } from "../src/ui/mobile-backup-controller";
+import { makeTempDir, removeTempDir } from "./helpers";
+import { FakeSecretStorage, FakeVaultAdapter, MemoryStorage } from "./mobile-helpers";
+
+const S3_TARGET: OssTargetConfig = {
+  kind: "oss",
+  provider: "s3",
+  region: "us-east-1",
+  bucket: "vault-backups",
+  prefix: "snapvault",
+  endpoint: "https://s3.example.com",
+};
+const CREDENTIAL = { accessKeyId: "TEST-ACCESS-KEY", accessKeySecret: "super-secret-token" };
+
+interface TestApp {
+  vault: { getName(): string; adapter: FakeVaultAdapter };
+  secretStorage: FakeSecretStorage;
+}
+
+function makeApp(adapter: FakeVaultAdapter): TestApp {
+  return {
+    vault: { getName: () => "Test Vault", adapter },
+    secretStorage: new FakeSecretStorage(),
+  };
+}
+
+function makePlugin(app: TestApp): Plugin {
+  return {
+    app,
+    manifest: { id: "snapvault-backup", version: "1.3.0" },
+  } as unknown as Plugin;
+}
+
+function makePlan(name = "Phone backup"): BackupPlan {
+  return createMobileBackupPlan({
+    name,
+    target: S3_TARGET,
+    profile: "notes",
+    readableBackups: "markdown",
+    schedule: {
+      strategy: "full-and-incremental",
+      fullMode: "interval",
+      fullEvery: { value: 1, unit: "day" },
+      startupDelaySeconds: 10,
+      incrementalEvery: { value: 1, unit: "hour" },
+    },
+    retention: { days: 30, minPoints: 3, graceDays: 7 },
+  });
+}
+
+function makeController(app: TestApp, storage: MemoryStorage, targetRoot: string, stateKey = "mobile-test"): MobileBackupController {
+  return new MobileBackupController(makePlugin(app), {
+    storage,
+    stateKey,
+    targetFactory: () => new LocalTarget(targetRoot),
+  });
+}
+
+describe("MobileBackupController", () => {
+  let root: string;
+  let targetRoot: string;
+  let adapter: FakeVaultAdapter;
+  let app: TestApp;
+  let storage: MemoryStorage;
+
+  beforeEach(async () => {
+    root = await makeTempDir("snapvault-mobile-controller");
+    targetRoot = path.join(root, "target");
+    adapter = new FakeVaultAdapter();
+    adapter.writeFile("Note.md", "first version");
+    adapter.writeFile("folder/Sub.md", "sub note");
+    adapter.writeFile(".obsidian/app.json", '{"safe":true}');
+    app = makeApp(adapter);
+    storage = new MemoryStorage();
+  });
+
+  afterEach(async () => {
+    await removeTempDir(root);
+  });
+
+  it("saves a cloud plan without credentials in local state and runs backup, verify, cleanup and restore", async () => {
+    const controller = makeController(app, storage, targetRoot);
+    const plan = makePlan();
+    await expect(controller.savePlan(makePlan("No credentials"))).rejects.toMatchObject({ code: "CREDENTIALS_MISSING" });
+    await expect(
+      controller.savePlan(makePlan("Partial credentials"), { accessKeyId: "only-id", accessKeySecret: "" }),
+    ).rejects.toMatchObject({ code: "CREDENTIALS_MISSING" });
+
+    await controller.savePlan(plan, CREDENTIAL);
+    expect(controller.state.plans).toHaveLength(1);
+    expect(controller.hasCredential(plan.id)).toBe(true);
+    const stored = storage.getItem("mobile-test") ?? "";
+    expect(stored).toContain(plan.id);
+    expect(stored).not.toContain(CREDENTIAL.accessKeySecret);
+    expect(stored).not.toContain(CREDENTIAL.accessKeyId);
+    expect(controller.state.runtime[plan.id]?.backupSetId).toMatch(/^vs-[a-f0-9]{24}$/);
+
+    const first = await controller.runBackup(plan.id, "incremental");
+    expect(first.manifest.mode).toBe("full");
+    expect(first.manifest.files.map((file) => file.path)).toEqual(["Note.md", "folder/Sub.md"]);
+    expect(first.manifest.backupSetId).toBe(controller.state.runtime[plan.id]?.backupSetId);
+    expect(first.runStats.uploadedObjects).toBe(2);
+    expect(first.readableBackups?.folderCreated).toBe(true);
+    expect(first.readableBackups?.files).toBe(2);
+    expect(first.cleanup).toBeDefined();
+    expect(first.cleanupError).toBeUndefined();
+    expect(controller.state.runtime[plan.id]?.activeBackup).toBeUndefined();
+    expect(controller.state.runtime[plan.id]?.lastIncompleteAt).toBeUndefined();
+    expect(controller.state.runtime[plan.id]?.lastReadableFolder).toContain("_全量");
+
+    const verification = await controller.verifyLatest(plan.id);
+    expect(verification.ok).toBe(true);
+    expect(verification.checkedFiles).toBe(2);
+    expect(controller.state.runtime[plan.id]?.lastVerifyOk).toBe(true);
+
+    await controller.cleanupPlan(plan.id);
+    expect(controller.state.runtime[plan.id]?.lastCleanupAt).toBeTruthy();
+
+    adapter.writeFile("Note.md", "second version");
+    const second = await controller.runBackup(plan.id, "incremental");
+    expect(second.manifest.mode).toBe("incremental");
+    expect(second.manifest.previousSnapshotId).toBe(first.manifest.id);
+    expect(second.manifest.stats.modified).toBe(1);
+    expect(second.manifest.files.find((file) => file.path === "Note.md")?.hash).toBe(sha256Hex("second version"));
+    expect(controller.state.runtime[plan.id]?.lastSuccessAt).toBe(second.manifest.createdAt);
+    expect(controller.state.runtime[plan.id]?.lastSnapshotId).toBe(second.manifest.id);
+
+    const restored = await controller.restoreLatest(plan.id);
+    expect(restored.restoredFiles).toBe(2);
+    expect(restored.destination.startsWith("SnapVault Restored/")).toBe(true);
+    expect(adapter.fileText(`${restored.destination}/Note.md`)).toBe("second version");
+    expect(adapter.fileText(`${restored.destination}/folder/Sub.md`)).toBe("sub note");
+    expect(adapter.fileText("Note.md")).toBe("second version");
+    expect(adapter.filePaths().some((file) => file.startsWith(".snapvault-restore-"))).toBe(false);
+    expect(controller.busy).toBe(false);
+    expect(controller.activeTask).toBeNull();
+  });
+
+  it("marks an unfinished backup as interrupted on the next startup", async () => {
+    const controller = makeController(app, storage, targetRoot);
+    const plan = makePlan();
+    await controller.savePlan(plan, CREDENTIAL);
+    const runtime = controller.state.runtime[plan.id]!;
+    runtime.activeBackup = { mode: "full", startedAt: "2026-12-30T07:00:00.000Z", trigger: "manual" };
+    storage.setItem("mobile-test", JSON.stringify(controller.state));
+
+    const restarted = makeController(app, storage, targetRoot);
+    expect(restarted.startupRecoveredCount).toBe(1);
+    expect(restarted.state.runtime[plan.id]?.activeBackup).toBeUndefined();
+    expect(restarted.state.runtime[plan.id]?.lastIncompleteReason).toBe("interrupted");
+    expect(restarted.state.runtime[plan.id]?.lastIncompleteAt).toBe("2026-12-30T07:00:00.000Z");
+    const persisted = JSON.parse(storage.getItem("mobile-test") ?? "{}") as {
+      runtime: Record<string, { activeBackup?: unknown; lastIncompleteReason?: string }>;
+    };
+    expect(persisted.runtime[plan.id]?.activeBackup).toBeUndefined();
+    expect(persisted.runtime[plan.id]?.lastIncompleteReason).toBe("interrupted");
+  });
+
+  it("discovers existing backup sets from a new device for verify and restore", async () => {
+    const controllerA = makeController(app, storage, targetRoot);
+    const planA = makePlan("Old phone");
+    await controllerA.savePlan(planA, CREDENTIAL);
+    const backupA = await controllerA.runBackup(planA.id, "full");
+
+    const storageB = new MemoryStorage();
+    const controllerB = makeController(app, storageB, targetRoot, "mobile-test-b");
+    const planB = makePlan("New phone");
+    await controllerB.savePlan(planB, { accessKeyId: "ANOTHER-KEY", accessKeySecret: "another-secret" });
+    expect(controllerB.state.runtime[planB.id]?.backupSetId).not.toBe(controllerA.state.runtime[planA.id]?.backupSetId);
+
+    const verification = await controllerB.verifyLatest(planB.id);
+    expect(verification.ok).toBe(true);
+    expect(verification.snapshotId).toBe(backupA.manifest.id);
+    expect(verification.checkedFiles).toBe(2);
+
+    const restored = await controllerB.restoreLatest(planB.id);
+    expect(restored.snapshotId).toBe(backupA.manifest.id);
+    expect(adapter.fileText(`${restored.destination}/Note.md`)).toBe("first version");
+    expect(adapter.fileText(`${restored.destination}/folder/Sub.md`)).toBe("sub note");
+  });
+
+  it("runs due plans from the scheduler and skips paused plans", async () => {
+    const controller = makeController(app, storage, targetRoot);
+    const plan = makePlan();
+    await controller.savePlan(plan, CREDENTIAL);
+    const runtime = controller.state.runtime[plan.id]!;
+    runtime.scheduleAnchorAt = "2020-01-01T00:00:00.000Z";
+    runtime.firstBackupAfter = "2020-01-01T00:00:00.000Z";
+    await controller.setPlanEnabled(plan.id, false);
+    await controller.schedulerTick();
+    expect(controller.state.runtime[plan.id]?.lastSuccessAt).toBeUndefined();
+
+    await controller.setPlanEnabled(plan.id, true);
+    await controller.schedulerTick();
+    expect(controller.state.runtime[plan.id]?.lastSuccessAt).toBeTruthy();
+    expect(controller.state.runtime[plan.id]?.lastSnapshotId).toBeTruthy();
+    expect(controller.state.runtime[plan.id]?.activeBackup).toBeUndefined();
+    expect(await fs.readdir(targetRoot)).toContain(".snapvault");
+  });
+
+  it("deletes a plan and clears its credential without deleting cloud data", async () => {
+    const controller = makeController(app, storage, targetRoot);
+    const plan = makePlan();
+    await controller.savePlan(plan, CREDENTIAL);
+    await controller.runBackup(plan.id, "full");
+    await controller.deletePlan(plan.id);
+    expect(controller.state.plans).toEqual([]);
+    expect(controller.hasCredential(plan.id)).toBe(false);
+    const target = new LocalTarget(targetRoot);
+    expect(await target.listDirs(".snapvault")).toHaveLength(1);
+    expect(storage.getItem("mobile-test") ?? "").not.toContain(CREDENTIAL.accessKeySecret);
+  });
+
+  it("keeps the schedule anchor on a name-only edit and refuses to enable without a credential", async () => {
+    const controller = makeController(app, storage, targetRoot);
+    const plan = makePlan();
+    await controller.savePlan(plan, CREDENTIAL);
+    const runtime = controller.state.runtime[plan.id]!;
+    runtime.scheduleAnchorAt = "2026-01-01T00:00:00.000Z";
+    await controller.savePlan({ ...plan, name: "Renamed" });
+    expect(controller.state.plans[0]?.name).toBe("Renamed");
+    expect(controller.state.runtime[plan.id]?.scheduleAnchorAt).toBe("2026-01-01T00:00:00.000Z");
+
+    await controller.setPlanEnabled(plan.id, false);
+    app.secretStorage.setSecret(SecretCredentialStore.secretId(plan.id), "");
+    await expect(controller.setPlanEnabled(plan.id, true)).rejects.toMatchObject({ code: "CREDENTIALS_MISSING" });
+    expect(controller.state.plans[0]?.enabled).toBe(false);
+  });
+
+  it("refuses a local target plan even before any network call", async () => {
+    const controller = makeController(app, storage, targetRoot);
+    const plan = makePlan();
+    plan.target = { kind: "local", path: "C:\\backup" };
+    await expect(controller.savePlan(plan, CREDENTIAL)).rejects.toMatchObject({ code: "BAD_TARGET_CONFIG" });
+    expect(controller.state.plans).toEqual([]);
+    expect(controller.hasCredential(plan.id)).toBe(false);
+  });
+});

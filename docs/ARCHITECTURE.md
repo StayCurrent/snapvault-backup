@@ -1,14 +1,24 @@
 # Architecture
 
-The implementation follows the desktop scope: backups run only while Obsidian is open; targets are local folders/NAS, Alibaba Cloud OSS, and S3-compatible object storage (Beta); there is no Baidu adapter, mobile backup, or end-to-end encryption in 1.2.1.
+As of 1.3.0 the plugin runs on desktop and mobile (Android/iOS). Backups run only while Obsidian is open. Desktop supports local folders/NAS, Alibaba Cloud OSS and S3-compatible object storage (Beta); mobile supports OSS and S3-compatible storage only. There is no Baidu adapter or end-to-end encryption.
 
 ## Layers
 
-- **Core (`src/core`)**: no Obsidian imports. Formats, hashing, source scanning, backup engine, repository, retention, restore, deep verification, due-mode schedule, settings validation.
-- **Targets (`src/targets`)**: a small `StorageTarget` interface (test, put/get/head/putIfAbsent, list prefix, list directories, delete). `LocalTarget` uses Node fs with atomic temp-file writes. `OssTarget` uses a native signed REST client; its HTTP transport is injected.
-- **Platform (`src/platform`)**: Obsidian `requestUrl` transport, Obsidian `SecretStorage` wrapper, per-vault runtime state outside the vault.
-- **UI (`src/ui`)**: settings tab, plan editor, restore dialog, confirmation dialog. No backup logic lives in DOM code.
-- **Plugin (`src/main.ts`)**: lifecycle, serialized task runner, scheduler, Notices, command palette entry, state transitions.
+- **Core (`src/core`)**: no Obsidian imports; the mobile path also avoids Node imports. Formats, pure-Web hashing/HMAC codec, source rules/types, backup engine with an injected `VaultSource`, repository, retention, desktop restore, mobile restore, deep verification, due-mode schedule, settings and mobile plans/state.
+- **Targets (`src/targets`)**: a small `StorageTarget` interface (test, put/get/head/putIfAbsent, list prefix, list directories, delete). `LocalTarget` uses Node fs with atomic temp-file writes (desktop only). `OssTarget` uses a signed REST client for both native Alibaba Cloud OSS and S3-compatible storage; its HTTP transport is injected and runs on Web APIs.
+- **Platform (`src/platform`)**: Obsidian `requestUrl` transport, Obsidian `SecretStorage` wrapper, desktop runtime state outside the vault, and `MobileVaultSource` over Obsidian's Vault adapter.
+- **UI (`src/ui`)**: desktop settings/plan/restore dialogs; mobile controller, mobile settings page and mobile plan editor. No backup logic lives in DOM code.
+- **Plugin entry**: `src/main.ts` is the universal bootstrap. `src/desktop-main.ts` holds the desktop lifecycle, serialized task runner, scheduler, Notices, command palette entry and state transitions. `mountMobileBackup()` in `src/ui/mobile-backup-ui.ts` mounts the mobile controller and UI.
+
+## Universal entry and mobile runtime (1.3.0)
+
+- **Dual build:** `src/main.ts` builds to `main.js` with browser platform; `src/desktop-main.ts` builds to `desktop.js` with Node platform. Both are CJS bundles with the same version banner. `main.js` statically imports only pure-Web modules; it dynamically requires `desktop.js` only when `Platform.isDesktopApp`. The dynamic loader falls back to temporarily routing `Module._load("obsidian")` to Obsidian's API when Electron isolates the virtual `obsidian` module. The bootstrap forwards `loadData`, `saveData`, `addSettingTab`, `addRibbonIcon`, `addCommand`, `addStatusBarItem`, `registerEvent` and `registerInterval` to the desktop implementation and calls its `onunload` on unload.
+- **Portable core:** `src/core/codec.ts` uses `@noble/hashes` (SHA-256, MD5, HMAC-SHA1/HMAC-SHA256) plus `globalThis.crypto.getRandomValues`, so OSS/S3 signing and verification do not need `node:crypto`. Pure path/target-prefix validation lives in `src/core/storage-paths.ts`; source selection rules live in `src/core/source-rules.ts`. `BackupEngine` receives a `VaultSource`: desktop uses `createFsBackupSource()` over Node fs, mobile uses `MobileVaultSource` over the Obsidian Vault adapter (`list`, `stat`, `readBinary`) with up to three stat-read-stat stability attempts.
+- **Mobile scope and state:** the mobile settings page and plan validator accept only `kind:"oss"` with provider `aliyun` or `s3`, rejecting local/NAS targets. Plans and runtime live in device-localStorage under a key derived from the vault name; credentials are read/written through `SecretCredentialStore` backed by Obsidian `SecretStorage`. Local state contains no access key ID, secret or session token. Constructing the controller converts any leftover `activeBackup` marker into `lastIncomplete*` and increments `startupRecoveredCount`.
+- **Mobile backup pipeline:** `MobileBackupController` reuses `BackupEngine`, `BackupRepository`, `materializeReadableBackup`, `applyRetention`, `verifySnapshotDeep` and the due-mode helpers. A first mobile run promotes an incremental request to full. After a successful manifest commit, readable folders and retention run with independent error recording, matching desktop semantics. The controller holds a single active operation (`backup`, `verify`, `restore` or `cleanup`) and exposes busy/progress state to the UI.
+- **Discovery on mobile:** verification and restore prefer the plan's own backup set. If that set has no recovery point (new device, cleared local state or a target that was never backed up by this plan), the controller calls `discoverBackupSets(target)` and selects the newest snapshot across readable sets. Restore uses the repository of the discovered set so manifest ownership checks still apply.
+- **Mobile scheduling:** the mobile entry checks due plans every 60 seconds while Obsidian is running, with the same first-run grace (`firstBackupAfter`), interval grid, incremental anchoring and retry backoff as desktop. The mobile plan editor only exposes fixed-interval full scheduling; there is no startup-catchup option, no background scheduling while Obsidian is closed, and no cancel/progress overlay.
+- **Known mobile limits (1.3.0):** plan import/export, history/time-point selection, partial-path restore, cancellation, floating progress overlay, startup-catchup and real-device/live-provider acceptance are not implemented or not yet verified. Mobile restoration still shares the on-disk/manifest format with desktop, and restored folders are new paths inside the current vault.
 
 ## Target layout and ownership
 
@@ -103,7 +113,7 @@ Consequences:
 
 There are two conservative delays: a manifest waits in trash for grace; after it leaves trash its formerly unique objects become unreferenced, are tombstoned, and wait another grace before physical deletion. Shared objects stay as long as any active or trashed manifest references them. With `graceDays=0`, deletion still requires a later cleanup pass because newly moved copies/objects become eligible only after their timestamp is observed by a subsequent pass.
 
-## Restore transaction
+## Desktop restore transaction
 
 1. Re-validate manifest shape/checksum and backup-set ownership.
 2. Normalize optional selected paths; verify each selection exists. Include selected files, selected directories, their descendants, and required ancestor directories.
@@ -114,6 +124,19 @@ There are two conservative delays: a manifest waits in trash for grace; after it
 7. Any failure removes staging. The live vault is never the destination.
 
 This is recovery to a new location, not in-place merge. A user opens the restored folder as a separate vault and decides what to copy.
+
+## Mobile restore transaction
+
+`restoreSnapshotToVault(repo, manifest, adapter, destination)` is the mobile counterpart and writes inside the current vault:
+
+1. Validate the manifest shape/checksum and require `manifest.backupSetId === repo.backupSetId`.
+2. Accept only a vault-relative visible destination (dot-prefixed segments are rejected) that does not already exist.
+3. Create a random hidden staging folder `.snapvault-restore-<hex>` at the vault root and ensure destination parent directories exist.
+4. Materialize manifest directories and files under the staging folder. Every file is downloaded through `repo.readObject(hash, size)`, which verifies SHA-256 and size, then written via `adapter.writeBinary`.
+5. Re-check that the destination still does not exist, then rename the staging folder to the destination. Only this final rename makes the restored copy visible.
+6. On any failure, remove the staging folder recursively; the destination is never created and existing vault files are untouched. The return value reports restored files/bytes/directories.
+
+The mobile controller picks a default destination `SnapVault Restored/<YYYYMMDD-HHmmss>-<snapshot-id-prefix>` and adds a numeric suffix if that path already exists.
 
 ## Verification
 
@@ -139,6 +162,8 @@ This is recovery to a new location, not in-place merge. A user opens the restore
 - **Plan transfer (1.1.0):** `src/core/plan-transfer.ts` owns the versioned JSON contract (current version 2; legacy v1 without secrets remains readable). `buildPlanExport/serializePlanExport` default to `includeSecrets:false` and never call the credential provider. Only explicit `includeSecrets:true` reads the selected OSS plans' stored AccessKey ID/Secret/optional Security Token through the UI's `getCredential` callback and writes them as optional plaintext `credentials`; local plans never receive that field. `ExportPlansModal` warns prominently, shows how many stored credentials are included, and defaults the checkbox off. `ImportPlansModal` overlays checkboxes on every previewed plan (all initially selected) so only the chosen subset is passed to `SnapVaultPlugin.importPlanConfigurations(selectedPlans, credentialsByPlanId)`. Parsing validates the entire file/credential shape/target kind before any change, assigns fresh IDs, and always sets `enabled:false`. The plugin stores mapped credentials in Obsidian SecretStorage only for selected OSS plans, never in `data.json`; OSS plans without included credentials must still be edited before `setPlanEnabled` allows enabling. The toolbar Import control is a label with a native file input overlaid across its whole area; Electron requires the real input gesture, so there is no programmatic click on a hidden input. Config transfer is not snapshot/history migration.
 - **Retention visibility and explicit purge (1.1.0):** `CleanupResult` reports pending trash snapshots, pending GC objects/bytes and purged trash manifests; runtime preserves the pending counts for `cleanupLine`. Scheduled/normal cleanup keeps both 7-day graces. Only the confirmed `purgeExpiredNow` calls `applyRetention(..., { purgeAll: true })`, which still selects expiry via retention/minimum count and builds the protected-hash set from retained manifests and shared objects, but skips both waits and deletes unique expired objects. OSS inherits the same repository/retention flow; storage-level versioning/WORM remains outside SnapVault's control.
 - **Interface language:** `src/i18n.ts` owns a module-level `zh|en` language, an inline `tr(zh,en)` helper for dynamic text, and an English dictionary for static literals. Static render boundaries (`settings-tab.display/refreshLive`, modal `onOpen`, confirm modal) call `localizeDom()`; language changes re-render the settings page and persist `SnapVaultSettings.language` in `data.json`. The disclaimer, plan editor, backup/restore dialogs, progress overlay, and major notices have English counterparts. Date formatting remains compact numeric `YYYYMMDD HH:mm:ss` in both languages. Core validation errors may still originate as Chinese messages; their visible prefixes and controls are localized.
+- **Hero single-language introduction (1.3.0):** `renderHero()` creates a single `.snapvault-hero-lead` through `tr(zh,en)`. The previous extra `.snapvault-hero-lead.is-english` paragraph and its CSS were removed, so Chinese mode no longer shows an English introduction. Subtitle, companion note and chips follow the active language and the tab re-renders on language change.
+- **Mobile runtime state (1.3.0):** `src/core/mobile-state.ts` defines a versioned `MobileBackupState` (`deviceId`, `deviceName`, `language`, `plans`, `runtime`) and a `MobileBackupStore` over localStorage-like storage. `normalizeMobileBackupState` drops invalid plans, repairs invalid backup-set IDs, and ignores stray credential fields. `src/ui/mobile-backup-controller.ts` owns persistence; `src/ui/mobile-backup-ui.ts` renders plans, status, actions and the editor modal; `styles.css` has theme-aware responsive `.snapvault-mobile-*` rules.
 
 ## OSS REST adapter
 
