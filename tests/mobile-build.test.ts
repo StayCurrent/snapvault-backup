@@ -79,7 +79,8 @@ describe("desktop/mobile bundle split", () => {
   });
 
   it("collapses only the OSS/S3 connection fields by default and places connection errors above the action row", async () => {
-    const ui = await fs.readFile(path.join(root, "src", "ui", "mobile-backup-ui.ts"), "utf8");
+    // Normalize checkout line endings so the source-order assertions work on Windows and Linux.
+    const ui = (await fs.readFile(path.join(root, "src", "ui", "mobile-backup-ui.ts"), "utf8")).replace(/\r\n/g, "\n");
     expect(ui).toContain('const connectionSection = contentEl.createDiv({ cls: "snapvault-mobile-accordion" })');
     expect(ui).toContain('connectionHeader.setAttribute("aria-expanded", "false")');
     expect(ui).toContain("let connectionExpanded = false");
