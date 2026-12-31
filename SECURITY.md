@@ -4,12 +4,12 @@ SnapVault handles valuable notes and cloud credentials. Please report suspected 
 
 Until a dedicated security contact is published with the repository, use the hosting platform's private vulnerability-reporting feature for this repository.
 
-## Security model in 1.3.1
+## Security model in 1.3.2
 
 - Obsidian plugin for desktop and mobile (Android/iOS). Mobile supports only Alibaba Cloud OSS and S3-compatible object storage; local/NAS targets remain desktop-only.
 - `main.js` is the universal pure-Web entry; desktop-only Node code lives in `desktop.js` and is loaded dynamically only when `Platform.isDesktopApp`. Mobile never executes Node file/path/crypto modules.
 - No telemetry, no author server, no remote code, no auto-updater.
-- Alibaba Cloud OSS uses HTTPS with Signature V1 and `Content-MD5`; S3-compatible storage (Beta) uses HTTPS with AWS Signature V4. Per-plan credentials are stored in Obsidian `SecretStorage`.
+- Alibaba Cloud OSS uses HTTPS with Signature V1. Desktop uploads also send `Content-MD5`; mobile uploads sign without it because Android's Obsidian `requestUrl` bridge can drop the header, and the signed `Content-Type` is passed explicitly through `requestUrl`. S3-compatible storage (Beta) uses HTTPS with AWS Signature V4. Per-plan credentials are stored in Obsidian `SecretStorage`.
 - Backups are not end-to-end encrypted. See [PRIVACY.md](PRIVACY.md).
 - Manifests are checksummed over canonical JSON. Restore validates the manifest, rejects unsafe relative paths, stages outside the destination, and verifies every selected object's SHA-256 and size before publishing.
 - Mobile restore stages every object in a hidden folder inside the current vault, verifies SHA-256 and size, refuses existing or hidden destinations, and only then renames the staging folder to a new visible folder. Failures clean staging and leave existing notes untouched.

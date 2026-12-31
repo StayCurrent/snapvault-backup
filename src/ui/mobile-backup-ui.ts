@@ -201,13 +201,47 @@ class MobilePlanEditorModal extends Modal {
     let retentionDays = this.existing?.retention.days ?? 30;
     let minPoints = this.existing?.retention.minPoints ?? 3;
     let graceDays = this.existing?.retention.graceDays ?? 7;
-    const errorEl = contentEl.createEl("p", { cls: "snapvault-mobile-error" });
+    const connectionSection = contentEl.createDiv({ cls: "snapvault-mobile-accordion" });
+    const connectionHeader = connectionSection.createDiv({ cls: "snapvault-mobile-accordion-head" });
+    connectionHeader.setAttribute("role", "button");
+    connectionHeader.setAttribute("tabindex", "0");
+    connectionHeader.setAttribute("aria-expanded", "false");
+    const connectionTitle = connectionHeader.createDiv({ cls: "snapvault-mobile-accordion-title" });
+    connectionTitle.createSpan({ text: tr("OSS / S3 连接参数", "OSS / S3 connection") });
+    const connectionSummary = connectionTitle.createSpan({ cls: "snapvault-mobile-accordion-summary" });
+    const connectionChevron = connectionHeader.createSpan({ cls: "snapvault-mobile-accordion-chevron" });
+    setIcon(connectionChevron, "chevron-down");
+    const connectionBody = connectionSection.createDiv({ cls: "snapvault-mobile-accordion-body" });
+    let connectionExpanded = false;
+    const setConnectionExpanded = (expanded: boolean): void => {
+      connectionExpanded = expanded;
+      connectionSection.classList.toggle("is-expanded", expanded);
+      connectionHeader.setAttribute("aria-expanded", String(expanded));
+    };
+    const toggleConnection = (): void => setConnectionExpanded(!connectionExpanded);
+    connectionHeader.addEventListener("click", toggleConnection);
+    connectionHeader.addEventListener("keydown", (event: KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggleConnection();
+      }
+    });
+    const updateConnectionSummary = (): void => {
+      const providerName = provider === "s3" ? "S3" : tr("阿里云 OSS", "Alibaba Cloud OSS");
+      const prefixText = prefix.trim().replace(/^\/+|\/+$/g, "");
+      const bucketPath = bucket.trim() ? `${bucket.trim()}${prefixText ? `/${prefixText}` : ""}` : "";
+      connectionSummary.setText([providerName, bucketPath, region.trim()].filter(Boolean).join(" · "));
+    };
+    updateConnectionSummary();
 
-    const textSetting = (label: string, description: string, value: string, onChange: (value: string) => void, placeholder = "", password = false): void => {
-      new Setting(contentEl).setName(label).setDesc(description).addText((text) => {
+    const textSetting = (parent: HTMLElement, label: string, description: string, value: string, onChange: (value: string) => void, placeholder = "", password = false): void => {
+      new Setting(parent).setName(label).setDesc(description).addText((text) => {
         text.setPlaceholder(placeholder).setValue(value).onChange(onChange);
         if (password) text.inputEl.type = "password";
       });
+    };
+    const connectionText = (label: string, description: string, value: string, onChange: (value: string) => void, placeholder = "", password = false): void => {
+      textSetting(connectionBody, label, description, value, onChange, placeholder, password);
     };
     const numberSetting = (label: string, value: number, onChange: (value: number) => void, description = ""): void => {
       const setting = new Setting(contentEl).setName(label);
@@ -226,19 +260,19 @@ class MobilePlanEditorModal extends Modal {
         .onChange((next) => onChange(next === "day" ? "day" : next === "hour" ? "hour" : "minute")));
     };
 
-    textSetting(tr("计划名称", "Plan name"), tr("用于识别这个知识库的备份计划", "A name for this backup plan"), name, (value) => { name = value; });
-    new Setting(contentEl).setName(tr("目标类型", "Target type")).addDropdown((dropdown) => dropdown
+    textSetting(contentEl, tr("计划名称", "Plan name"), tr("用于识别这个知识库的备份计划", "A name for this backup plan"), name, (value) => { name = value; });
+    new Setting(connectionBody).setName(tr("目标类型", "Target type")).addDropdown((dropdown) => dropdown
       .addOption("aliyun", "阿里云 OSS / Alibaba Cloud OSS")
       .addOption("s3", tr("S3 兼容对象存储（Beta）", "S3-compatible storage (Beta)"))
       .setValue(provider)
-      .onChange((value) => { provider = value === "s3" ? "s3" : "aliyun"; }));
-    textSetting(tr("地域 / Region", "Region"), provider === "s3" ? tr("例如 us-east-1 或服务商地域", "e.g. us-east-1 or the provider region") : tr("例如 cn-hangzhou", "e.g. cn-hangzhou"), region, (value) => { region = value; }, "cn-hangzhou");
-    textSetting("Bucket", tr("私有 Bucket 名称", "Private bucket name"), bucket, (value) => { bucket = value; });
-    textSetting("Prefix", tr("可选的对象前缀", "Optional object prefix"), prefix, (value) => { prefix = value; }, "snapvault");
-    textSetting("Endpoint", tr("留空使用默认地址；自定义时必须为 HTTPS 主机", "Leave empty for the default endpoint; a custom endpoint must be an HTTPS origin"), endpoint, (value) => { endpoint = value; }, provider === "s3" ? "https://s3.example.com" : "https://oss-cn-hangzhou.aliyuncs.com");
-    textSetting("AccessKey ID", this.existing ? tr("留空保持已保存凭据；填写则替换", "Leave blank to keep the saved credential; fill both to replace it") : tr("仅保存在本机 SecretStorage", "Stored only in local SecretStorage"), "", (value) => { accessKeyId = value; }, "", false);
-    textSetting(tr("AccessKey Secret", "AccessKey Secret"), "", "", (value) => { accessKeySecret = value; }, "", true);
-    textSetting(tr("安全令牌（可选）", "Security token (optional)"), "", "", (value) => { securityToken = value; }, "", true);
+      .onChange((value) => { provider = value === "s3" ? "s3" : "aliyun"; updateConnectionSummary(); }));
+    connectionText(tr("地域 / Region", "Region"), provider === "s3" ? tr("例如 us-east-1 或服务商地域", "e.g. us-east-1 or the provider region") : tr("例如 cn-hangzhou", "e.g. cn-hangzhou"), region, (value) => { region = value; updateConnectionSummary(); }, "cn-hangzhou");
+    connectionText("Bucket", tr("私有 Bucket 名称", "Private bucket name"), bucket, (value) => { bucket = value; updateConnectionSummary(); });
+    connectionText("Prefix", tr("可选的对象前缀", "Optional object prefix"), prefix, (value) => { prefix = value; updateConnectionSummary(); }, "snapvault");
+    connectionText("Endpoint", tr("留空使用默认地址；自定义时必须为 HTTPS 主机", "Leave empty for the default endpoint; a custom endpoint must be an HTTPS origin"), endpoint, (value) => { endpoint = value; }, provider === "s3" ? "https://s3.example.com" : "https://oss-cn-hangzhou.aliyuncs.com");
+    connectionText("AccessKey ID", this.existing ? tr("留空保持已保存凭据；填写则替换", "Leave blank to keep the saved credential; fill both to replace it") : tr("仅保存在本机 SecretStorage", "Stored only in local SecretStorage"), "", (value) => { accessKeyId = value; }, "", false);
+    connectionText(tr("AccessKey Secret", "AccessKey Secret"), "", "", (value) => { accessKeySecret = value; }, "", true);
+    connectionText(tr("安全令牌（可选）", "Security token (optional)"), "", "", (value) => { securityToken = value; }, "", true);
     new Setting(contentEl).setName(tr("备份内容", "Backup scope")).addDropdown((dropdown) => dropdown
       .addOption("notes", tr("笔记与附件", "Notes and attachments"))
       .addOption("notes-and-settings", tr("笔记、附件与安全配置", "Notes, attachments and safe configuration"))
@@ -266,6 +300,10 @@ class MobilePlanEditorModal extends Modal {
     numberSetting(tr("保留天数", "Retention days"), retentionDays, (value) => { retentionDays = value; });
     numberSetting(tr("至少保留恢复点", "Minimum recovery points"), minPoints, (value) => { minPoints = value; });
     numberSetting(tr("回收宽限天数", "Grace days after expiry"), graceDays, (value) => { graceDays = value; });
+
+    // Connection results and save errors stay next to the action row at the bottom.
+    const errorEl = contentEl.createEl("p", { cls: "snapvault-mobile-error" });
+    errorEl.setAttribute("aria-live", "polite");
 
     const target = (): TargetConfig => ({
       kind: "oss",

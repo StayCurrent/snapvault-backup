@@ -96,28 +96,41 @@ class FakeOss implements HttpTransport {
       throw new Error(`Unexpected OSS host ${url.hostname}`);
     }
     if (request.url.includes(this.secret)) throw new Error("Secret leaked into URL");
+    const key = url.pathname
+      .replace(/^\/+/, "")
+      .split("/")
+      .map((segment) => decodeURIComponent(segment))
+      .join("/");
     if (!request.headers.Authorization?.startsWith("OSS test-access-key:")) {
       return xmlError(403, "AccessDenied", "missing authorization");
     }
     if (request.headers.Date !== this.now().toUTCString()) {
       return xmlError(403, "RequestTimeTooSkewed", "clock skew");
     }
+    const expectedSignature = signOssV1(
+      this.secret,
+      buildOssV1StringToSign({
+        method: request.method,
+        bucket: this.bucket,
+        objectKey: key,
+        headers: request.headers,
+      }),
+    );
+    if (request.headers.Authorization !== `OSS test-access-key:${expectedSignature}`) {
+      return xmlError(403, "SignatureDoesNotMatch", "signature mismatch");
+    }
     if (this.forcedError) {
       const forced = this.forcedError;
       this.forcedError = undefined;
       return xmlError(forced.status, forced.code, forced.message);
     }
-    const key = url.pathname
-      .replace(/^\/+/, "")
-      .split("/")
-      .map((segment) => decodeURIComponent(segment))
-      .join("/");
     if (request.method === "GET" && url.searchParams.get("list-type") === "2") {
       return this.listResponse(url.searchParams);
     }
     if (request.method === "PUT") {
       if (!request.body) return xmlError(400, "InvalidArgument");
-      if (request.headers["Content-MD5"] !== md5Base64(request.body)) {
+      const contentMd5 = request.headers["Content-MD5"];
+      if (contentMd5 !== undefined && contentMd5 !== md5Base64(request.body)) {
         return xmlError(400, "InvalidDigest", "Content-MD5 mismatch");
       }
       if (request.headers["x-oss-forbid-overwrite"] === "true" && this.objects.has(key)) {
@@ -198,6 +211,30 @@ describe("OssTarget with an in-memory OSS transport", () => {
     for (const request of fake.requests) {
       expect(JSON.stringify(request.headers)).not.toContain(credential.accessKeySecret);
     }
+  });
+
+  it("omits Content-MD5 on mobile OSS bodies so a bridge that drops the header cannot break Signature V1", async () => {
+    const fake = new FakeOss(fixedNow);
+    const droppingContentMd5: HttpTransport = {
+      send: (request) => {
+        const headers = { ...request.headers };
+        delete headers["Content-MD5"];
+        return fake.send({ ...request, headers });
+      },
+    };
+    // Desktop/default signing still includes Content-MD5, so a bridge that drops it breaks the signature.
+    await expect(
+      new OssTarget(config, credential, droppingContentMd5, fixedNow).testConnection(),
+    ).rejects.toMatchObject({ code: "OSS_SIGNATURE" });
+
+    fake.requests.length = 0;
+    const mobile = new OssTarget(config, credential, droppingContentMd5, fixedNow, { contentMd5: false });
+    await mobile.testConnection();
+    const puts = fake.requests.filter((request) => request.method === "PUT");
+    expect(puts.length).toBeGreaterThan(0);
+    expect(puts.every((request) => request.headers["Content-MD5"] === undefined)).toBe(true);
+    expect(puts.every((request) => request.headers["Content-Type"] === "application/octet-stream")).toBe(true);
+    expect([...fake.objects.keys()].some((key) => key.includes(".snapvault-probe"))).toBe(false);
   });
 
   it("puts, heads, reads, and deletes a content object under a unicode prefix", async () => {

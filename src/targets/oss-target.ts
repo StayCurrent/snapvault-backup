@@ -24,6 +24,15 @@ interface OssErrorPayload {
   RequestId?: string;
 }
 
+export interface OssTargetOptions {
+  /**
+   * Include Content-MD5 on native OSS request bodies. Disabled on mobile:
+   * Android's Obsidian request bridge can drop the header, which makes the
+   * header-based V1 signature differ from the request OSS actually receives.
+   */
+  contentMd5?: boolean;
+}
+
 const xmlParser = new XMLParser({
   ignoreAttributes: true,
   parseTagValue: false,
@@ -108,12 +117,14 @@ export class OssTarget implements StorageTarget {
   private readonly origin: string;
   private readonly remotePrefix: string;
   private readonly provider: "aliyun" | "s3";
+  private readonly contentMd5: boolean;
 
   constructor(
     config: OssTargetConfig,
     credential: OssCredential,
     transport: HttpTransport,
     clock: () => Date = () => new Date(),
+    options: OssTargetOptions = {},
   ) {
     const bucket = validateBucketName(config.bucket);
     const region = validateOssRegion(config.region);
@@ -131,6 +142,7 @@ export class OssTarget implements StorageTarget {
     };
     this.transport = transport;
     this.clock = clock;
+    this.contentMd5 = options.contentMd5 !== false;
     this.origin = normalizeEndpoint(config.endpoint, bucket, region, this.provider);
     this.remotePrefix = prefix ? `${prefix}/` : "";
     this.description = `${this.provider === "s3" ? "S3 兼容对象存储" : "阿里云 OSS"}：${bucket}${prefix ? `/${prefix}` : ""}（${region}）`;
@@ -211,7 +223,7 @@ export class OssTarget implements StorageTarget {
       throw friendlyOssError(response.status, code, message);
     }
     if (options.body) {
-      headers["Content-MD5"] = md5Base64(options.body);
+      if (this.contentMd5) headers["Content-MD5"] = md5Base64(options.body);
       headers["Content-Type"] = "application/octet-stream";
     }
     if (this.credential.securityToken) headers["x-oss-security-token"] = this.credential.securityToken;

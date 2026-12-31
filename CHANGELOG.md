@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.2 — 2026-12-31 (SnapVault Backup；开发完成，待发布)
+
+- **Mobile OSS connection fix:** mobile Alibaba Cloud OSS requests now omit `Content-MD5` and pass the signed `Content-Type` explicitly to Obsidian's `requestUrl`. On Android the request bridge can drop `Content-MD5`, which made the V1 signature differ from the request OSS received. Desktop keeps `Content-MD5` and its existing behavior. Regression tests now verify signatures with a strict in-memory OSS and simulate a bridge dropping `Content-MD5`: the desktop/default path is rejected while mobile mode passes.
+- **Mobile OSS/S3 connection parameters:** the mobile plan editor now places only the cloud connection fields in an accordion that is collapsed by default. Clicking the header (or Enter/Space) expands protocol, region, bucket, prefix, endpoint, AccessKey ID, AccessKey Secret and optional Security Token; backup scope, readable folders, schedule and retention remain visible outside the group.
+- **Mobile connection errors:** test-connection and save error messages now appear at the bottom of the mobile plan editor, immediately above the Cancel / Test connection / Save row. Empty error containers are hidden.
+- **Verification:** 18 test files / 95 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.2. Not yet published; 1.3.1 remains the latest GitHub release.
+
 ## 1.3.1 — 2026-12-30 (SnapVault Backup)
 
 - **Settings headings:** removed the plugin name from settings headings on desktop and mobile. The desktop hero title and the mobile settings page heading now use the neutral localized heading "备份概览 / Backup overview"; Obsidian's settings tab and sidebar still show the plugin name normally.

@@ -36,7 +36,7 @@ function makeApp(adapter: FakeVaultAdapter): TestApp {
 function makePlugin(app: TestApp): Plugin {
   return {
     app,
-    manifest: { id: "snapvault-backup", version: "1.3.1" },
+    manifest: { id: "snapvault-backup", version: "1.3.2" },
   } as unknown as Plugin;
 }
 
