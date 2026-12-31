@@ -201,47 +201,11 @@ class MobilePlanEditorModal extends Modal {
     let retentionDays = this.existing?.retention.days ?? 30;
     let minPoints = this.existing?.retention.minPoints ?? 3;
     let graceDays = this.existing?.retention.graceDays ?? 7;
-    const connectionSection = contentEl.createDiv({ cls: "snapvault-mobile-accordion" });
-    const connectionHeader = connectionSection.createDiv({ cls: "snapvault-mobile-accordion-head" });
-    connectionHeader.setAttribute("role", "button");
-    connectionHeader.setAttribute("tabindex", "0");
-    connectionHeader.setAttribute("aria-expanded", "false");
-    const connectionTitle = connectionHeader.createDiv({ cls: "snapvault-mobile-accordion-title" });
-    connectionTitle.createSpan({ text: tr("OSS / S3 连接参数", "OSS / S3 connection") });
-    const connectionSummary = connectionTitle.createSpan({ cls: "snapvault-mobile-accordion-summary" });
-    const connectionChevron = connectionHeader.createSpan({ cls: "snapvault-mobile-accordion-chevron" });
-    setIcon(connectionChevron, "chevron-down");
-    const connectionBody = connectionSection.createDiv({ cls: "snapvault-mobile-accordion-body" });
-    let connectionExpanded = false;
-    const setConnectionExpanded = (expanded: boolean): void => {
-      connectionExpanded = expanded;
-      connectionSection.classList.toggle("is-expanded", expanded);
-      connectionHeader.setAttribute("aria-expanded", String(expanded));
-    };
-    const toggleConnection = (): void => setConnectionExpanded(!connectionExpanded);
-    connectionHeader.addEventListener("click", toggleConnection);
-    connectionHeader.addEventListener("keydown", (event: KeyboardEvent) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        toggleConnection();
-      }
-    });
-    const updateConnectionSummary = (): void => {
-      const providerName = provider === "s3" ? "S3" : tr("阿里云 OSS", "Alibaba Cloud OSS");
-      const prefixText = prefix.trim().replace(/^\/+|\/+$/g, "");
-      const bucketPath = bucket.trim() ? `${bucket.trim()}${prefixText ? `/${prefixText}` : ""}` : "";
-      connectionSummary.setText([providerName, bucketPath, region.trim()].filter(Boolean).join(" · "));
-    };
-    updateConnectionSummary();
-
     const textSetting = (parent: HTMLElement, label: string, description: string, value: string, onChange: (value: string) => void, placeholder = "", password = false): void => {
       new Setting(parent).setName(label).setDesc(description).addText((text) => {
         text.setPlaceholder(placeholder).setValue(value).onChange(onChange);
         if (password) text.inputEl.type = "password";
       });
-    };
-    const connectionText = (label: string, description: string, value: string, onChange: (value: string) => void, placeholder = "", password = false): void => {
-      textSetting(connectionBody, label, description, value, onChange, placeholder, password);
     };
     const numberSetting = (label: string, value: number, onChange: (value: number) => void, description = ""): void => {
       const setting = new Setting(contentEl).setName(label);
@@ -261,6 +225,46 @@ class MobilePlanEditorModal extends Modal {
     };
 
     textSetting(contentEl, tr("计划名称", "Plan name"), tr("用于识别这个知识库的备份计划", "A name for this backup plan"), name, (value) => { name = value; });
+    const connectionSection = contentEl.createDiv({ cls: "snapvault-mobile-accordion" });
+    const connectionHeader = connectionSection.createDiv({ cls: "snapvault-mobile-accordion-head" });
+    connectionHeader.setAttribute("role", "button");
+    connectionHeader.setAttribute("tabindex", "0");
+    connectionHeader.setAttribute("aria-expanded", "false");
+    const connectionTitle = connectionHeader.createDiv({ cls: "snapvault-mobile-accordion-title" });
+    connectionTitle.createSpan({ text: tr("OSS / S3 连接参数", "OSS / S3 connection") });
+    const connectionSummary = connectionTitle.createSpan({ cls: "snapvault-mobile-accordion-summary" });
+    const connectionToggleLabel = connectionHeader.createSpan({
+      cls: "snapvault-mobile-accordion-toggle",
+      text: tr("展开", "Expand"),
+    });
+    const connectionChevron = connectionHeader.createSpan({ cls: "snapvault-mobile-accordion-chevron" });
+    setIcon(connectionChevron, "chevron-down");
+    const connectionBody = connectionSection.createDiv({ cls: "snapvault-mobile-accordion-body" });
+    let connectionExpanded = false;
+    const setConnectionExpanded = (expanded: boolean): void => {
+      connectionExpanded = expanded;
+      connectionSection.classList.toggle("is-expanded", expanded);
+      connectionHeader.setAttribute("aria-expanded", String(expanded));
+      connectionToggleLabel.setText(expanded ? tr("收起", "Collapse") : tr("展开", "Expand"));
+    };
+    const toggleConnection = (): void => setConnectionExpanded(!connectionExpanded);
+    connectionHeader.addEventListener("click", toggleConnection);
+    connectionHeader.addEventListener("keydown", (event: KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggleConnection();
+      }
+    });
+    const updateConnectionSummary = (): void => {
+      const providerName = provider === "s3" ? "S3" : tr("阿里云 OSS", "Alibaba Cloud OSS");
+      const prefixText = prefix.trim().replace(/^\/+|\/+$/g, "");
+      const bucketPath = bucket.trim() ? `${bucket.trim()}${prefixText ? `/${prefixText}` : ""}` : "";
+      connectionSummary.setText([providerName, bucketPath, region.trim()].filter(Boolean).join(" · "));
+    };
+    updateConnectionSummary();
+    const connectionText = (label: string, description: string, value: string, onChange: (value: string) => void, placeholder = "", password = false): void => {
+      textSetting(connectionBody, label, description, value, onChange, placeholder, password);
+    };
     new Setting(connectionBody).setName(tr("目标类型", "Target type")).addDropdown((dropdown) => dropdown
       .addOption("aliyun", "阿里云 OSS / Alibaba Cloud OSS")
       .addOption("s3", tr("S3 兼容对象存储（Beta）", "S3-compatible storage (Beta)"))

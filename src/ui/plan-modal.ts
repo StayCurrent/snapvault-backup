@@ -52,6 +52,11 @@ export class PlanModal extends Modal {
   private readonly state: FormState;
   private localGroup!: HTMLElement;
   private ossGroup!: HTMLElement;
+  private ossAccordion!: HTMLElement;
+  private ossAccordionHeader!: HTMLElement;
+  private ossAccordionSummary!: HTMLElement;
+  private ossToggleLabel!: HTMLElement;
+  private ossExpanded = false;
   private hybridGroup!: HTMLElement;
   private fullIntervalGroup!: HTMLElement;
   private startupGroup!: HTMLElement;
@@ -142,6 +147,7 @@ export class PlanModal extends Modal {
       });
 
     const destination = this.makeSection("folder", "备份目标", "每个计划只绑定一个目标。需要本地与云端双份备份时，请分别创建两个计划。").body;
+    this.ossExpanded = false;
     new Setting(destination)
       .setName("目标类型")
       .setDesc(this.existing
@@ -171,18 +177,46 @@ export class PlanModal extends Modal {
         });
       });
 
-    this.ossGroup = destination.createDiv({ cls: "snapvault-form-group is-oss" });
+    this.ossAccordion = destination.createDiv({ cls: "snapvault-mobile-accordion snapvault-connection-accordion" });
+    this.ossAccordionHeader = this.ossAccordion.createDiv({ cls: "snapvault-mobile-accordion-head" });
+    this.ossAccordionHeader.setAttribute("role", "button");
+    this.ossAccordionHeader.setAttribute("tabindex", "0");
+    this.ossAccordionHeader.setAttribute("aria-expanded", "false");
+    const ossAccordionTitle = this.ossAccordionHeader.createDiv({ cls: "snapvault-mobile-accordion-title" });
+    ossAccordionTitle.createSpan({ text: tr("OSS / S3 连接参数", "OSS / S3 connection") });
+    this.ossAccordionSummary = ossAccordionTitle.createSpan({ cls: "snapvault-mobile-accordion-summary" });
+    this.ossToggleLabel = this.ossAccordionHeader.createSpan({
+      cls: "snapvault-mobile-accordion-toggle",
+      text: tr("展开", "Expand"),
+    });
+    const ossAccordionChevron = this.ossAccordionHeader.createSpan({ cls: "snapvault-mobile-accordion-chevron" });
+    setIcon(ossAccordionChevron, "chevron-down");
+    const toggleOssAccordion = (): void => {
+      this.ossExpanded = !this.ossExpanded;
+      this.updateTargetVisibility();
+    };
+    this.ossAccordionHeader.addEventListener("click", toggleOssAccordion);
+    this.ossAccordionHeader.addEventListener("keydown", (event: KeyboardEvent) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggleOssAccordion();
+      }
+    });
+    const ossAccordionBody = this.ossAccordion.createDiv({ cls: "snapvault-mobile-accordion-body" });
+    this.ossGroup = ossAccordionBody.createDiv({ cls: "snapvault-form-group is-oss" });
     new Setting(this.ossGroup)
       .setName("地域与 Bucket")
       .setDesc("Bucket 应为私有。建议使用只授予该 Bucket 和备份前缀所需权限的 RAM 子账号。");
     new Setting(this.ossGroup).setName("地域").addText((text) => {
       text.setPlaceholder("cn-hangzhou").setValue(this.state.region).onChange((value) => {
         this.state.region = value;
+        this.updateConnectionSummary();
       });
     });
     new Setting(this.ossGroup).setName("Bucket").addText((text) => {
       text.setPlaceholder("my-private-bucket").setValue(this.state.bucket).onChange((value) => {
         this.state.bucket = value;
+        this.updateConnectionSummary();
       });
     });
     new Setting(this.ossGroup)
@@ -191,6 +225,7 @@ export class PlanModal extends Modal {
       .addText((text) => {
         text.setPlaceholder("snapvault").setValue(this.state.prefix).onChange((value) => {
           this.state.prefix = value;
+          this.updateConnectionSummary();
         });
       });
     new Setting(this.ossGroup)
@@ -433,7 +468,23 @@ export class PlanModal extends Modal {
 
   private updateTargetVisibility(): void {
     this.localGroup.toggleClass("is-collapsed", this.state.kind !== "local");
-    this.ossGroup.toggleClass("is-collapsed", this.state.kind !== "oss");
+    const oss = this.state.kind === "oss";
+    this.ossAccordion.toggleClass("is-collapsed", !oss);
+    this.ossAccordion.toggleClass("is-expanded", oss && this.ossExpanded);
+    this.ossAccordionHeader.setAttribute("aria-expanded", String(oss && this.ossExpanded));
+    this.ossToggleLabel.setText(oss && this.ossExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"));
+    this.ossGroup.removeClass("is-collapsed");
+    this.updateConnectionSummary();
+  }
+
+  private updateConnectionSummary(): void {
+    if (!this.ossAccordionSummary) return;
+    const providerName = this.state.provider === "s3" ? "S3" : tr("阿里云 OSS", "Alibaba Cloud OSS");
+    const prefixText = this.state.prefix.trim().replace(/^\/+|\/+$/g, "");
+    const bucketPath = this.state.bucket.trim()
+      ? `${this.state.bucket.trim()}${prefixText ? `/${prefixText}` : ""}`
+      : "";
+    this.ossAccordionSummary.setText([providerName, bucketPath, this.state.region.trim()].filter(Boolean).join(" · "));
   }
 
   private updateScheduleVisibility(): void {

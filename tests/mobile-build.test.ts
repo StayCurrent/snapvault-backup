@@ -24,6 +24,7 @@ const MOBILE_CLASSES = [
   "snapvault-mobile-accordion-head",
   "snapvault-mobile-accordion-title",
   "snapvault-mobile-accordion-summary",
+  "snapvault-mobile-accordion-toggle",
   "snapvault-mobile-accordion-chevron",
   "snapvault-mobile-accordion-body",
   "snapvault-mobile-actions",
@@ -75,6 +76,7 @@ describe("desktop/mobile bundle split", () => {
     expect(css).toMatch(/\.snapvault-mobile-accordion-body\s*\{[^}]*display:\s*none/s);
     expect(css).toMatch(/\.snapvault-mobile-accordion\.is-expanded \.snapvault-mobile-accordion-body\s*\{[^}]*display:\s*block/s);
     expect(css).toMatch(/\.snapvault-mobile-error:empty\s*\{[^}]*display:\s*none/s);
+    expect(css).toMatch(/\.snapvault-connection-accordion\.is-collapsed\s*\{[^}]*display:\s*none/s);
     expect(css).not.toContain(".snapvault-hero-lead.is-english");
   });
 
@@ -85,6 +87,10 @@ describe("desktop/mobile bundle split", () => {
     expect(ui).toContain('connectionHeader.setAttribute("aria-expanded", "false")');
     expect(ui).toContain("let connectionExpanded = false");
     expect(ui).toContain('connectionSection.classList.toggle("is-expanded", expanded)');
+    expect(ui).toContain('cls: "snapvault-mobile-accordion-toggle"');
+    expect(ui).toContain('connectionToggleLabel.setText(expanded ? tr("收起", "Collapse") : tr("展开", "Expand"))');
+    // The collapsible row must follow the plan-name field, not be the first hidden block in the modal.
+    expect(ui.indexOf('textSetting(contentEl, tr("计划名称", "Plan name")')).toBeLessThan(ui.indexOf("const connectionSection = contentEl.createDiv"));
     expect(ui).toMatch(/new Setting\(connectionBody\)\.setName\(tr\("目标类型", "Target type"\)\)/);
     expect(ui).toContain('connectionText("Bucket"');
     expect(ui).toContain('connectionText("AccessKey ID"');
@@ -97,5 +103,14 @@ describe("desktop/mobile bundle split", () => {
     const actionPosition = ui.indexOf('new Setting(contentEl)\n      .addButton', errorPosition);
     expect(errorPosition).toBeGreaterThan(gracePosition);
     expect(actionPosition).toBeGreaterThan(errorPosition);
+
+    const desktopUi = await fs.readFile(path.join(root, "src", "ui", "plan-modal.ts"), "utf8");
+    expect(desktopUi).toContain("private ossAccordion!: HTMLElement");
+    expect(desktopUi).toContain("this.ossExpanded = false");
+    expect(desktopUi).toContain('this.ossAccordion = destination.createDiv({ cls: "snapvault-mobile-accordion snapvault-connection-accordion" })');
+    expect(desktopUi).toContain('this.ossAccordion.toggleClass("is-expanded", oss && this.ossExpanded)');
+    expect(desktopUi).toContain('this.ossAccordionHeader.setAttribute("aria-expanded", String(oss && this.ossExpanded))');
+    expect(desktopUi).toContain('this.ossToggleLabel.setText(oss && this.ossExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"))');
+    expect(desktopUi).toContain('this.ossGroup.removeClass("is-collapsed")');
   });
 });

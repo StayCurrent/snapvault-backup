@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.3 — 2026-12-31 (SnapVault Backup；开发完成，待发布)
+
+- **Connection accordion on both entries:** the collapsible OSS/S3 connection group is now also available in the desktop plan editor. Target type / Local-NAS selection remains outside the group, so desktop users can still switch destinations; OSS/S3 fields start collapsed.
+- **Mobile row placement and affordance:** the mobile accordion row now sits directly below “Plan name” instead of being the first content element before it. Both desktop and mobile show an explicit “展开 / Expand” label that changes to “收起 / Collapse” and an aria-expanded state. This removes dependence on which Obsidian entry a HarmonyOS-compatible wrapper reports (mobile vs desktop).
+- **OSS header compatibility:** the mobile entry keeps the 1.3.2 Android-safe OSS request path (no Content-MD5, explicit Content-Type); the desktop entry keeps its existing OSS behavior.
+- **Verification:** 18 test files / 95 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.3. Not yet published; 1.3.2 remains the latest GitHub release.
+
 ## 1.3.2 — 2026-12-31 (SnapVault Backup)
 
 - **Mobile OSS connection fix:** mobile Alibaba Cloud OSS requests now omit `Content-MD5` and pass the signed `Content-Type` explicitly to Obsidian's `requestUrl`. On Android the request bridge can drop `Content-MD5`, which made the V1 signature differ from the request OSS received. Desktop keeps `Content-MD5` and its existing behavior. Regression tests now verify signatures with a strict in-memory OSS and simulate a bridge dropping `Content-MD5`: the desktop/default path is rejected while mobile mode passes.

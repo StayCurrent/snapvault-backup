@@ -2342,6 +2342,14 @@
   transition: transform 120ms ease;
 }
 
+.snapvault-mobile-accordion-toggle {
+  flex: 0 0 auto;
+  color: var(--sv-accent-strong, var(--text-accent));
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .snapvault-mobile-accordion.is-expanded .snapvault-mobile-accordion-chevron {
   transform: rotate(180deg);
 }
@@ -2358,6 +2366,10 @@
 
 .snapvault-mobile-accordion-body > .setting-item:first-child {
   border-top: none;
+}
+
+.snapvault-connection-accordion.is-collapsed {
+  display: none;
 }
 
 .snapvault-mobile-actions.setting-item {
