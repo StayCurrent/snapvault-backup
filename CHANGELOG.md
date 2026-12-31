@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.4 — 2026-12-31 (SnapVault Backup；开发完成，待发布)
+
+- **Loaded-version indicator:** the mobile settings page heading now appends the loaded manifest version, for example “备份概览 · v1.3.4”. If a device still shows only “备份概览” without a version, or still shows “SnapVault Backup”, the running `main.js` is older than 1.3.4. This makes copy-path and plugin-restart issues visible without inspecting files.
+- **No functional change:** the 1.3.3 accordion placement and Expand/Collapse labels, and the 1.3.2 mobile OSS request-header compatibility stay unchanged.
+- **Verification:** 18 test files / 95 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.4. Not yet published; 1.3.2 remains the latest GitHub release.
+
 ## 1.3.3 — 2026-12-31 (SnapVault Backup；开发完成，待发布)
 
 - **Connection accordion on both entries:** the collapsible OSS/S3 connection group is now also available in the desktop plan editor. Target type / Local-NAS selection remains outside the group, so desktop users can still switch destinations; OSS/S3 fields start collapsed.

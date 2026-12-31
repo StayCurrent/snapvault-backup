@@ -199,7 +199,9 @@ describe("settings hero logo isolation and collapsible plan cards", () => {
     const mobileUi = await fs.readFile(path.join(root, "src", "ui", "mobile-backup-ui.ts"), "utf8");
     expect(desktopUi).toContain('this.renderSettingHeading(titleRow, tr("备份概览", "Backup overview"), "snapvault-brand-heading")');
     expect(desktopUi).not.toMatch(/renderSettingHeading\([^\n]*"SnapVault(?: Backup)?"/);
-    expect(mobileUi).toContain('new Setting(page).setName(tr("备份概览", "Backup overview")).setHeading()');
+    expect(mobileUi).toContain('const version = (this.plugin.manifest as { version?: string } | undefined)?.version;');
+    expect(mobileUi).toContain('`${tr("备份概览", "Backup overview")} · v${version}`');
+    expect(mobileUi).toContain("new Setting(page).setName(headingText).setHeading()");
     expect(mobileUi).not.toMatch(/setName\([^\n]*(?:SnapVault|snapvault-backup)[^\n]*\)\.setHeading\(\)/);
   });
 });
