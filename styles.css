@@ -2148,6 +2148,47 @@
   letter-spacing: -0.01em;
 }
 
+.snapvault-mobile-language-setting.setting-item {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.snapvault-mobile-language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--sv-border);
+  border-radius: 10px;
+  background: var(--background-secondary);
+}
+
+.snapvault-mobile-language-switch button.snapvault-mobile-language-option {
+  height: auto;
+  min-height: 30px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.snapvault-mobile-language-switch button.snapvault-mobile-language-option:hover {
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+}
+
+.snapvault-mobile-language-switch button.snapvault-mobile-language-option.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  box-shadow: none;
+}
+
 .snapvault-mobile-lead {
   margin: 0;
   color: var(--text-muted);

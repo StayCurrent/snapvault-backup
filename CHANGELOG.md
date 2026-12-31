@@ -1,17 +1,24 @@
 # Changelog
 
-## 1.3.4 — 2026-12-31 (SnapVault Backup；开发完成，待发布)
+## 1.3.5 — 2026-12-31 (SnapVault Backup)
+
+- **Visible language switch on mobile:** the mobile settings page now shows both language choices as always-visible “简体中文 / English” buttons with an active state and `aria-pressed`. Switching re-renders the page immediately and persists the choice; opening a dropdown is no longer required.
+- **Visible version number:** the mobile settings heading shows the loaded version, for example “备份概览 · v1.3.5”.
+- **Includes the local-only 1.3.3 and 1.3.4 changes:** connection accordion on both mobile and desktop entries, mobile row placed below Plan name, explicit Expand/Collapse labels, and the 1.3.2 mobile OSS request-header compatibility. 1.3.3 and 1.3.4 were not separately published.
+- **Verification:** 18 test files / 95 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.5. Published as GitHub Release 1.3.5 on 2026-12-31.
+
+## 1.3.4 — 2026-12-31 (SnapVault Backup；包含在 1.3.5 发布)
 
 - **Loaded-version indicator:** the mobile settings page heading now appends the loaded manifest version, for example “备份概览 · v1.3.4”. If a device still shows only “备份概览” without a version, or still shows “SnapVault Backup”, the running `main.js` is older than 1.3.4. This makes copy-path and plugin-restart issues visible without inspecting files.
 - **No functional change:** the 1.3.3 accordion placement and Expand/Collapse labels, and the 1.3.2 mobile OSS request-header compatibility stay unchanged.
-- **Verification:** 18 test files / 95 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.4. Not yet published; 1.3.2 remains the latest GitHub release.
+- **Verification:** 18 test files / 95 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.4. Not published separately; included in GitHub Release 1.3.5 on 2026-12-31.
 
-## 1.3.3 — 2026-12-31 (SnapVault Backup；开发完成，待发布)
+## 1.3.3 — 2026-12-31 (SnapVault Backup；包含在 1.3.5 发布)
 
 - **Connection accordion on both entries:** the collapsible OSS/S3 connection group is now also available in the desktop plan editor. Target type / Local-NAS selection remains outside the group, so desktop users can still switch destinations; OSS/S3 fields start collapsed.
 - **Mobile row placement and affordance:** the mobile accordion row now sits directly below “Plan name” instead of being the first content element before it. Both desktop and mobile show an explicit “展开 / Expand” label that changes to “收起 / Collapse” and an aria-expanded state. This removes dependence on which Obsidian entry a HarmonyOS-compatible wrapper reports (mobile vs desktop).
 - **OSS header compatibility:** the mobile entry keeps the 1.3.2 Android-safe OSS request path (no Content-MD5, explicit Content-Type); the desktop entry keeps its existing OSS behavior.
-- **Verification:** 18 test files / 95 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.3. Not yet published; 1.3.2 remains the latest GitHub release.
+- **Verification:** 18 test files / 95 tests pass; typecheck and production build pass; version metadata and built bundles align on 1.3.3. Not published separately; included in GitHub Release 1.3.5 on 2026-12-31.
 
 ## 1.3.2 — 2026-12-31 (SnapVault Backup)
 

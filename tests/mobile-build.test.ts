@@ -9,6 +9,9 @@ const MOBILE_CLASSES = [
   "snapvault-mobile-settings",
   "snapvault-mobile-page",
   "snapvault-mobile-heading",
+  "snapvault-mobile-language-setting",
+  "snapvault-mobile-language-switch",
+  "snapvault-mobile-language-option",
   "snapvault-mobile-lead",
   "snapvault-mobile-warning",
   "snapvault-mobile-warning-icon",
@@ -77,6 +80,7 @@ describe("desktop/mobile bundle split", () => {
     expect(css).toMatch(/\.snapvault-mobile-accordion\.is-expanded \.snapvault-mobile-accordion-body\s*\{[^}]*display:\s*block/s);
     expect(css).toMatch(/\.snapvault-mobile-error:empty\s*\{[^}]*display:\s*none/s);
     expect(css).toMatch(/\.snapvault-connection-accordion\.is-collapsed\s*\{[^}]*display:\s*none/s);
+    expect(css).toContain(".snapvault-mobile-language-switch button.snapvault-mobile-language-option.is-active");
     expect(css).not.toContain(".snapvault-hero-lead.is-english");
   });
 
@@ -87,6 +91,9 @@ describe("desktop/mobile bundle split", () => {
     expect(ui).toContain('connectionHeader.setAttribute("aria-expanded", "false")');
     expect(ui).toContain("let connectionExpanded = false");
     expect(ui).toContain('connectionSection.classList.toggle("is-expanded", expanded)');
+    expect(ui).toContain('languageSetting.controlEl.createDiv({ cls: "snapvault-mobile-language-switch" })');
+    expect(ui).toContain('"aria-pressed": String(active)');
+    expect(ui).toContain("if (this.controller.language === option.value) return;");
     expect(ui).toContain('cls: "snapvault-mobile-accordion-toggle"');
     expect(ui).toContain('connectionToggleLabel.setText(expanded ? tr("收起", "Collapse") : tr("展开", "Expand"))');
     // The collapsible row must follow the plan-name field, not be the first hidden block in the modal.

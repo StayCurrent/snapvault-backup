@@ -38,13 +38,26 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
         "Mobile targets are limited to Alibaba Cloud OSS and S3-compatible storage. Backups run while Obsidian is open; credentials stay in local secret storage.",
       ),
     });
-    new Setting(page)
-      .setName(tr("界面语言", "Language"))
-      .addDropdown((dropdown) => dropdown
-        .addOption("zh", "简体中文")
-        .addOption("en", "English")
-        .setValue(this.controller.language)
-        .onChange((value) => void this.controller.setLanguage(value === "en" ? "en" : "zh").then(() => this.display())));
+    const languageSetting = new Setting(page).setName(tr("界面语言", "Language"));
+    languageSetting.settingEl.addClass("snapvault-mobile-language-setting");
+    const languageSwitch = languageSetting.controlEl.createDiv({ cls: "snapvault-mobile-language-switch" });
+    languageSwitch.setAttribute("role", "group");
+    languageSwitch.setAttribute("aria-label", tr("界面语言", "Language"));
+    for (const option of [
+      { value: "zh", label: "简体中文" },
+      { value: "en", label: "English" },
+    ] as const) {
+      const active = this.controller.language === option.value;
+      const button = languageSwitch.createEl("button", {
+        cls: `snapvault-mobile-language-option${active ? " is-active" : ""}`,
+        text: option.label,
+        attr: { type: "button", "aria-pressed": String(active) },
+      });
+      button.addEventListener("click", () => {
+        if (this.controller.language === option.value) return;
+        void this.controller.setLanguage(option.value).then(() => this.display());
+      });
+    }
     new Setting(page)
       .setName(tr("备份计划", "Backup plans"))
       .setDesc(tr("每个计划仅使用云端 OSS 或 S3 目标。", "Each plan uses a cloud OSS or S3 destination."))
