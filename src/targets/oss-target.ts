@@ -32,6 +32,12 @@ export interface OssTargetOptions {
    * header-based V1 signature differ from the request OSS actually receives.
    */
   contentMd5?: boolean;
+  /**
+   * Some mobile requestUrl bridges add this Content-Type to bodyless DELETE
+   * requests after the plugin signed them. Supplying the same header before
+   * signing keeps the request and OSS V1 signature aligned.
+   */
+  bodylessContentType?: string;
 }
 
 const xmlParser = new XMLParser({
@@ -137,6 +143,7 @@ export class OssTarget implements StorageTarget {
   private readonly remotePrefix: string;
   private readonly provider: "aliyun" | "s3";
   private readonly contentMd5: boolean;
+  private readonly bodylessContentType?: string;
 
   constructor(
     config: OssTargetConfig,
@@ -162,6 +169,7 @@ export class OssTarget implements StorageTarget {
     this.transport = transport;
     this.clock = clock;
     this.contentMd5 = options.contentMd5 !== false;
+    this.bodylessContentType = options.bodylessContentType;
     this.origin = normalizeEndpoint(config.endpoint, bucket, region, this.provider);
     this.remotePrefix = prefix ? `${prefix}/` : "";
     this.description = `${this.provider === "s3" ? "S3 兼容对象存储" : "阿里云 OSS"}：${bucket}${prefix ? `/${prefix}` : ""}（${region}）`;
@@ -196,6 +204,10 @@ export class OssTarget implements StorageTarget {
       Date: this.clock().toUTCString(),
       ...(options.headers ?? {}),
     };
+    const method = options.method.toUpperCase();
+    if (!options.body && this.bodylessContentType && method !== "GET" && method !== "HEAD") {
+      headers["Content-Type"] = this.bodylessContentType;
+    }
     if (this.provider === "s3") {
       delete headers.Date;
       const { amzDate, dateStamp } = s3AmzDate(this.clock());

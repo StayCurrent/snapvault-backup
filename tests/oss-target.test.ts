@@ -247,6 +247,35 @@ describe("OssTarget with an in-memory OSS transport", () => {
     expect([...fake.objects.keys()].some((key) => key.includes(".snapvault-probe"))).toBe(false);
   });
 
+  it("signs the mobile bridge's default Content-Type on bodyless DELETE requests", async () => {
+    const fake = new FakeOss(fixedNow);
+    const mobileBridge: HttpTransport = {
+      send: (request) => {
+        const headers = { ...request.headers };
+        if (request.method === "DELETE" && !Object.keys(headers).some((name) => name.toLowerCase() === "content-type")) {
+          headers["Content-Type"] = "application/x-www-form-urlencoded";
+        }
+        return fake.send({ ...request, headers });
+      },
+    };
+
+    const withoutCompat = new OssTarget(config, credential, mobileBridge, fixedNow, { contentMd5: false });
+    await expect(withoutCompat.testConnection()).rejects.toMatchObject({
+      code: "OSS_SIGNATURE",
+      message: expect.stringContaining("删除测试对象（DELETE）失败"),
+    });
+
+    fake.requests.length = 0;
+    const withCompat = new OssTarget(config, credential, mobileBridge, fixedNow, {
+      contentMd5: false,
+      bodylessContentType: "application/x-www-form-urlencoded",
+    });
+    await withCompat.testConnection();
+    const deletes = fake.requests.filter((request) => request.method === "DELETE" && request.url.includes(".snapvault-probe"));
+    expect(deletes.length).toBeGreaterThan(0);
+    expect(deletes.every((request) => request.headers["Content-Type"] === "application/x-www-form-urlencoded")).toBe(true);
+  });
+
   it("puts, heads, reads, and deletes a content object under a unicode prefix", async () => {
     const fake = new FakeOss(fixedNow);
     const target = makeTarget(fake);

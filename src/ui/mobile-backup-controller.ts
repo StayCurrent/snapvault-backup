@@ -73,7 +73,10 @@ export class MobileBackupController {
     this.secrets = new SecretCredentialStore(this.app.secretStorage);
     this.source = new MobileVaultSource(this.app.vault.adapter as unknown as MobileVaultAdapter);
     this.targetFactory = options.targetFactory ?? ((plan, credential) => {
-      return new OssTarget(validateMobileTargetConfig(plan.target), credential, new ObsidianHttpTransport(), undefined, { contentMd5: false });
+      return new OssTarget(validateMobileTargetConfig(plan.target), credential, new ObsidianHttpTransport(), undefined, {
+        contentMd5: false,
+        bodylessContentType: "application/x-www-form-urlencoded",
+      });
     });
     for (const runtime of Object.values(this.backupState.runtime)) {
       if (runtime.activeBackup) {
@@ -257,7 +260,10 @@ export class MobileBackupController {
   }
 
   async testTarget(config: TargetConfig, credential: OssCredential): Promise<void> {
-    const target = new OssTarget(validateMobileTargetConfig(config), credential, new ObsidianHttpTransport(), undefined, { contentMd5: false });
+    const target = new OssTarget(validateMobileTargetConfig(config), credential, new ObsidianHttpTransport(), undefined, {
+      contentMd5: false,
+      bodylessContentType: "application/x-www-form-urlencoded",
+    });
     await target.testConnection();
   }
 

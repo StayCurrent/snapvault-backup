@@ -56,6 +56,7 @@ describe("desktop/mobile single-file distribution", () => {
 
     const controllerSource = await fs.readFile(path.join(root, "src", "ui", "mobile-backup-controller.ts"), "utf8");
     expect(controllerSource.match(/contentMd5: false/g)).toHaveLength(2);
+    expect(controllerSource.match(/bodylessContentType: "application\/x-www-form-urlencoded"/g)).toHaveLength(2);
     const transportSource = await fs.readFile(path.join(root, "src", "platform", "obsidian-http.ts"), "utf8");
     expect(transportSource).toContain("private contentTypeAsParameter = false;");
     expect(transportSource).toContain("isSignatureMismatch(first)");

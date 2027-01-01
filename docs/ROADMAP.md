@@ -10,7 +10,8 @@
 
 - **单文件桌面运行时：** `src/desktop-main.ts` 以 Node 平台构建后通过 esbuild 虚拟模块 `virtual:snapvault-desktop` 内嵌到 `main.js` 字符串中；桌面端通过 Node `Module._compile` 编译内嵌 CJS 程序，移动端不编译也不会请求 Node 内置模块。`desktop.js` 仍作为可选构建/调试产物生成，但运行时不再读取或要求该文件。
 - **原因：** 用户的桌面知识库按 Obsidian 正常安装/更新流程只得到 `main.js`、`manifest.json`、`styles.css` 三个标准文件，拆分方案因此报“desktop runtime unavailable”。1.3.9 从运行时移除对额外 `desktop.js` 文件的依赖。
-- **验证：** 新增 `tests/embedded-desktop.test.ts`，在没有 `desktop.js` 文件的 CJS 上下文中加载构建后的 `main.js`，确认可实例化桌面实现且不解析外部桌面文件；移动端冒烟测试确认不请求 Node 内置模块。20 个测试文件、101 项测试通过；类型检查与生产构建通过。尚未推送或发布。
+- **移动端 OSS DELETE 签名修复：** 1.3.8 的诊断 `StringToSign` 显示，移动端 Obsidian 桥接会在无请求体的 DELETE 上自动添加 `Content-Type: application/x-www-form-urlencoded`，而插件签名时未包含该请求头；Bucket 列举、PUT 和 GET 均已成功，只有探针 DELETE 返回 `SignatureDoesNotMatch`。移动端 OSS 目标现在对无请求体的非 GET/HEAD 请求（包括 DELETE）显式设置并签署该 Content-Type，使实际请求头与 OSS V1 签名一致。
+- **验证：** 新增 `tests/embedded-desktop.test.ts`，在没有 `desktop.js` 文件的 CJS 上下文中加载构建后的 `main.js`，确认可实例化桌面实现且不解析外部桌面文件；新增移动端桥接模拟测试，验证注入默认 DELETE Content-Type 时旧逻辑失败、加入兼容头后连接测试成功。移动端冒烟测试确认不请求 Node 内置模块。20 个测试文件、102 项测试通过；类型检查与生产构建通过。尚未推送或发布。
 
 ## 0.1 1.3.8 已发布
 
