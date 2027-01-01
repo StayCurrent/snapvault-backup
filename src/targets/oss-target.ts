@@ -22,6 +22,7 @@ interface OssErrorPayload {
   Code?: string;
   Message?: string;
   RequestId?: string;
+  StringToSign?: string;
 }
 
 export interface OssTargetOptions {
@@ -74,13 +75,31 @@ function normalizeEndpoint(endpoint: string | undefined, bucket: string, region:
   return `${url.protocol}//${bucket}.${url.host}`;
 }
 
-function friendlyOssError(status: number, code: string, message: string): SnapVaultError {
+function diagnosticStringToSign(value: string): string {
+  return value.replace(/(x-oss-security-token:)[^\n]*/gi, "$1<redacted>").slice(0, 700);
+}
+
+function friendlyOssError(
+  status: number,
+  code: string,
+  message: string,
+  diagnostics: { requestId?: string; serverStringToSign?: string; localStringToSign?: string } = {},
+): SnapVaultError {
   const detail = message.trim().slice(0, 240);
   if (code === "InvalidAccessKeyId") {
     return new SnapVaultError("OSS_AUTH", "OSS AccessKey ID 无效或已被禁用。");
   }
   if (code === "SignatureDoesNotMatch") {
-    return new SnapVaultError("OSS_SIGNATURE", "OSS 签名校验失败，请检查 AccessKey Secret 是否正确。");
+    const parts: string[] = [];
+    if (diagnostics.requestId) parts.push(`RequestId: ${diagnostics.requestId}`);
+    const stringToSign = diagnostics.serverStringToSign || diagnostics.localStringToSign;
+    if (stringToSign) {
+      parts.push(`${diagnostics.serverStringToSign ? "服务端" : "本地"} StringToSign: ${diagnosticStringToSign(stringToSign)}`);
+    }
+    return new SnapVaultError(
+      "OSS_SIGNATURE",
+      `OSS 签名校验失败，请检查 AccessKey Secret 是否正确。${parts.length ? `（${parts.join("；")}）` : ""}`,
+    );
   }
   if (code === "InvalidAccessKeySecret") {
     return new SnapVaultError("OSS_AUTH", "OSS AccessKey Secret 不正确。");
@@ -259,45 +278,85 @@ export class OssTarget implements StorageTarget {
     if (options.parseErrorAs === "none" && response.status === 404) return response;
     let code = "";
     let message = "";
+    let requestId = "";
+    let serverStringToSign = "";
     try {
       const document = parseXml(new TextDecoder().decode(response.body));
       const payload = (document.Error ?? document) as OssErrorPayload;
       code = typeof payload.Code === "string" ? payload.Code : "";
       message = typeof payload.Message === "string" ? payload.Message : "";
+      requestId = typeof payload.RequestId === "string" ? payload.RequestId : "";
+      serverStringToSign = typeof payload.StringToSign === "string" ? payload.StringToSign : "";
     } catch {
       // Use the HTTP status and a generic message if the error body is not XML.
     }
-    throw friendlyOssError(response.status, code, message);
+    throw friendlyOssError(response.status, code, message, {
+      requestId: requestId || undefined,
+      serverStringToSign: serverStringToSign || undefined,
+      localStringToSign: stringToSign,
+    });
+  }
+
+  private async testStage<T>(stage: string, action: () => Promise<T>): Promise<T> {
+    try {
+      return await action();
+    } catch (error) {
+      if (error instanceof SnapVaultError) {
+        throw new SnapVaultError(error.code, `${stage}失败：${error.message}`, {
+          details: error.details,
+          cause: error.cause ?? error,
+        });
+      }
+      throw error;
+    }
   }
 
   async testConnection(): Promise<void> {
-    await this.listDirs("");
+    await this.testStage("列举 Bucket", () => this.listDirs(""));
     const probeKey = this.remoteKey(`.snapvault-probe/${randomHex(8)}.txt`);
     const payload = utf8ToBytes(`snapvault-probe:${Date.now()}`);
     const headers = { "x-oss-forbid-overwrite": "true" };
-    await this.signedSend({
-      method: "PUT",
-      remoteKey: probeKey,
-      headers,
-      body: payload,
-      expectedStatuses: [200],
-    });
-    try {
-      const retrieved = await this.signedSend({
-        method: "GET",
+    await this.testStage("写入测试对象（PUT）", () =>
+      this.signedSend({
+        method: "PUT",
         remoteKey: probeKey,
+        headers,
+        body: payload,
         expectedStatuses: [200],
-      });
+      }),
+    );
+    try {
+      const retrieved = await this.testStage("读回测试对象（GET）", () =>
+        this.signedSend({
+          method: "GET",
+          remoteKey: probeKey,
+          expectedStatuses: [200],
+        }),
+      );
       if (retrieved.body.byteLength !== payload.byteLength || retrieved.body[0] !== payload[0]) {
         throw new SnapVaultError("VERIFICATION_FAILED", "OSS 写入后读回的内容不一致。");
       }
-    } finally {
-      await this.signedSend({
+    } catch (error) {
+      try {
+        await this.testStage("删除测试对象（DELETE）", () =>
+          this.signedSend({
+            method: "DELETE",
+            remoteKey: probeKey,
+            expectedStatuses: [200, 204],
+          }),
+        );
+      } catch {
+        // Keep the original read-back error as the primary failure.
+      }
+      throw error;
+    }
+    await this.testStage("删除测试对象（DELETE）", () =>
+      this.signedSend({
         method: "DELETE",
         remoteKey: probeKey,
         expectedStatuses: [200, 204],
-      });
-    }
+      }),
+    );
   }
 
   private async sendObjectPut(remoteKey: string, data: Uint8Array, options?: PutOptions): Promise<void> {

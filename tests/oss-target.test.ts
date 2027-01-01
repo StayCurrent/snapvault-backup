@@ -213,6 +213,16 @@ describe("OssTarget with an in-memory OSS transport", () => {
     }
   });
 
+  it("names the failing connection step and includes a diagnostic StringToSign on signature mismatch", async () => {
+    const fake = new FakeOss(fixedNow);
+    fake.forcedError = { status: 403, code: "SignatureDoesNotMatch", message: "signature mismatch" };
+    const error = await makeTarget(fake).testConnection().catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: "OSS_SIGNATURE" });
+    expect((error as Error).message).toContain("列举 Bucket失败");
+    expect((error as Error).message).toContain("本地 StringToSign");
+    expect((error as Error).message).not.toContain(credential.accessKeySecret);
+  });
+
   it("omits Content-MD5 on mobile OSS bodies so a bridge that drops the header cannot break Signature V1", async () => {
     const fake = new FakeOss(fixedNow);
     const droppingContentMd5: HttpTransport = {
