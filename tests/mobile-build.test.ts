@@ -53,7 +53,9 @@ describe("desktop/mobile bundle split", () => {
     const controllerSource = await fs.readFile(path.join(root, "src", "ui", "mobile-backup-controller.ts"), "utf8");
     expect(controllerSource.match(/contentMd5: false/g)).toHaveLength(2);
     const transportSource = await fs.readFile(path.join(root, "src", "platform", "obsidian-http.ts"), "utf8");
-    expect(transportSource).toContain("...(contentType ? { contentType } : {})");
+    expect(transportSource).toContain("headers: request.headers,");
+    expect(transportSource).not.toContain("contentType }");
+    expect(transportSource).not.toContain("headerValue(");
 
     const banner = `/* SnapVault ${manifest.version} — MIT licensed. Built from source. */`;
     const mainBundle = await fs.readFile(path.join(root, "main.js"), "utf8");

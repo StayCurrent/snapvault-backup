@@ -1,23 +1,25 @@
 import { requestUrl } from "obsidian";
 import { toArrayBuffer } from "../core/codec";
 import { SnapVaultError } from "../core/errors";
-import { headerValue, type HttpRequest, type HttpResponse, type HttpTransport } from "../targets/http";
+import type { HttpRequest, HttpResponse, HttpTransport } from "../targets/http";
 
 /**
  * Uses Obsidian's requestUrl so requests follow the host application's networking
  * behavior rather than relying on renderer CORS. Works on desktop and mobile.
- * Passing contentType explicitly keeps the wire header aligned with the signed
- * header on Android, where the native bridge handles request headers itself.
+ *
+ * Do not pass the separate requestUrl `contentType` option alongside a plain
+ * `Content-Type` header: on mobile the native bridge may add or normalize a
+ * second content type, which changes the headers OSS receives after they were
+ * signed for OSS V1. SnapVault Sync's mobile OSS transport only passes
+ * `headers`; doing the same keeps the wire header identical to the signed one.
  */
 export class ObsidianHttpTransport implements HttpTransport {
   async send(request: HttpRequest): Promise<HttpResponse> {
     try {
-      const contentType = headerValue(request.headers, "content-type");
       const response = await requestUrl({
         url: request.url,
         method: request.method,
         headers: request.headers,
-        ...(contentType ? { contentType } : {}),
         ...(request.body ? { body: toArrayBuffer(request.body) } : {}),
         throw: false,
       });
