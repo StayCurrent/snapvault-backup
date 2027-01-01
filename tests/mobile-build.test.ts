@@ -23,13 +23,7 @@ const MOBILE_CLASSES = [
   "snapvault-mobile-meta",
   "snapvault-mobile-muted",
   "snapvault-mobile-error",
-  "snapvault-mobile-accordion",
-  "snapvault-mobile-accordion-head",
-  "snapvault-mobile-accordion-title",
-  "snapvault-mobile-accordion-summary",
-  "snapvault-mobile-accordion-toggle",
-  "snapvault-mobile-accordion-chevron",
-  "snapvault-mobile-accordion-body",
+  "snapvault-mobile-connection-fields",
   "snapvault-mobile-actions",
   "snapvault-mobile-editor",
 ];
@@ -43,6 +37,12 @@ describe("desktop/mobile bundle split", () => {
     expect(mainSource).toContain("Platform.isDesktopApp");
     expect(mainSource).toContain("desktop.js");
     expect(mainSource).toContain('require("node:module")');
+    expect(mainSource).toContain("getBasePath");
+    expect(mainSource).toContain("createRequire");
+    expect(mainSource).toContain("compileCommonJs");
+    expect(mainSource).toContain("__SNAPVAULT_OBSIDIAN__");
+    expect(mainSource).not.toContain("moduleApi._load");
+    expect(mainSource).not.toContain('require(`${');
     expect(mainSource).toContain("mountMobileBackup(this)");
     expect(mainSource).not.toMatch(/from\s+"(?:\.\/desktop-main|node:)/);
 
@@ -68,6 +68,8 @@ describe("desktop/mobile bundle split", () => {
     expect(desktopBundle.startsWith(banner)).toBe(true);
     expect(desktopBundle).toContain("node:fs");
     expect(desktopBundle).toContain("node:path");
+    expect(desktopBundle).not.toContain('require("obsidian")');
+    expect(desktopBundle).toContain("__SNAPVAULT_OBSIDIAN__");
   });
 
   it("styles every mobile UI hook and no longer ships the bilingual hero CSS", async () => {
@@ -76,10 +78,8 @@ describe("desktop/mobile bundle split", () => {
     for (const variant of [".snapvault-mobile-badge.is-ok", ".snapvault-mobile-badge.is-active", ".snapvault-mobile-badge.is-warning"]) {
       expect(css).toContain(variant);
     }
-    expect(css).toMatch(/\.snapvault-mobile-accordion-body\s*\{[^}]*display:\s*none/s);
-    expect(css).toMatch(/\.snapvault-mobile-accordion\.is-expanded \.snapvault-mobile-accordion-body\s*\{[^}]*display:\s*block/s);
     expect(css).toMatch(/\.snapvault-mobile-error:empty\s*\{[^}]*display:\s*none/s);
-    expect(css).toMatch(/\.snapvault-connection-accordion\.is-collapsed\s*\{[^}]*display:\s*none/s);
+    expect(css).toMatch(/\.snapvault-mobile-connection-fields\[hidden\],\s*\.snapvault-oss-connection-toggle\[hidden\]\s*\{[^}]*display:\s*none/s);
     expect(css).toContain(".snapvault-mobile-language-switch button.snapvault-mobile-language-option.is-active");
     expect(css).not.toContain(".snapvault-hero-lead.is-english");
   });
@@ -87,17 +87,20 @@ describe("desktop/mobile bundle split", () => {
   it("collapses only the OSS/S3 connection fields by default and places connection errors above the action row", async () => {
     // Normalize checkout line endings so the source-order assertions work on Windows and Linux.
     const ui = (await fs.readFile(path.join(root, "src", "ui", "mobile-backup-ui.ts"), "utf8")).replace(/\r\n/g, "\n");
-    expect(ui).toContain('const connectionSection = contentEl.createDiv({ cls: "snapvault-mobile-accordion" })');
-    expect(ui).toContain('connectionHeader.setAttribute("aria-expanded", "false")');
+    expect(ui).toContain('const connectionSetting = new Setting(contentEl).setName(tr("OSS / S3 连接参数", "OSS / S3 connection"));');
+    expect(ui).toContain('const connectionBody = contentEl.createDiv({ cls: "snapvault-mobile-connection-fields" });');
+    expect(ui).toContain("connectionBody.hidden = true;");
+    expect(ui).toContain("connectionSetting.addButton((button) => {");
+    expect(ui).toContain('button.buttonEl.setAttribute("aria-expanded", "false")');
+    expect(ui).toContain('button.buttonEl.setAttribute("aria-controls", connectionBody.id)');
     expect(ui).toContain("let connectionExpanded = false");
-    expect(ui).toContain('connectionSection.classList.toggle("is-expanded", expanded)');
+    expect(ui).toContain("connectionBody.hidden = !connectionExpanded;");
+    expect(ui).toContain('button.setButtonText(connectionExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"));');
     expect(ui).toContain('languageSetting.controlEl.createDiv({ cls: "snapvault-mobile-language-switch" })');
     expect(ui).toContain('"aria-pressed": String(active)');
     expect(ui).toContain("if (this.controller.language === option.value) return;");
-    expect(ui).toContain('cls: "snapvault-mobile-accordion-toggle"');
-    expect(ui).toContain('connectionToggleLabel.setText(expanded ? tr("收起", "Collapse") : tr("展开", "Expand"))');
-    // The collapsible row must follow the plan-name field, not be the first hidden block in the modal.
-    expect(ui.indexOf('textSetting(contentEl, tr("计划名称", "Plan name")')).toBeLessThan(ui.indexOf("const connectionSection = contentEl.createDiv"));
+    // The native settings row must follow the plan-name field; its fields stay in a hidden container until expanded.
+    expect(ui.indexOf('textSetting(contentEl, tr("计划名称", "Plan name")')).toBeLessThan(ui.indexOf("const connectionSetting = new Setting(contentEl)"));
     expect(ui).toMatch(/new Setting\(connectionBody\)\.setName\(tr\("目标类型", "Target type"\)\)/);
     expect(ui).toContain('connectionText("Bucket"');
     expect(ui).toContain('connectionText("AccessKey ID"');
@@ -112,12 +115,16 @@ describe("desktop/mobile bundle split", () => {
     expect(actionPosition).toBeGreaterThan(errorPosition);
 
     const desktopUi = await fs.readFile(path.join(root, "src", "ui", "plan-modal.ts"), "utf8");
-    expect(desktopUi).toContain("private ossAccordion!: HTMLElement");
-    expect(desktopUi).toContain("this.ossExpanded = false");
-    expect(desktopUi).toContain('this.ossAccordion = destination.createDiv({ cls: "snapvault-mobile-accordion snapvault-connection-accordion" })');
-    expect(desktopUi).toContain('this.ossAccordion.toggleClass("is-expanded", oss && this.ossExpanded)');
-    expect(desktopUi).toContain('this.ossAccordionHeader.setAttribute("aria-expanded", String(oss && this.ossExpanded))');
-    expect(desktopUi).toContain('this.ossToggleLabel.setText(oss && this.ossExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"))');
-    expect(desktopUi).toContain('this.ossGroup.removeClass("is-collapsed")');
+    expect(desktopUi).toContain("private ossConnectionSetting!: Setting;");
+    expect(desktopUi).toContain("private ossConnectionButton!: ButtonComponent;");
+    expect(desktopUi).toContain("this.ossExpanded = false;");
+    expect(desktopUi).toContain('this.ossConnectionSetting = new Setting(destination).setName(tr("OSS / S3 连接参数", "OSS / S3 connection"));');
+    expect(desktopUi).toContain('this.ossConnectionSetting.settingEl.addClass("snapvault-oss-connection-toggle");');
+    expect(desktopUi).toContain("this.ossConnectionSetting.addButton((button) => {");
+    expect(desktopUi).toContain("this.ossConnectionButton = button;");
+    expect(desktopUi).toContain("this.ossConnectionSetting.settingEl.hidden = !oss;");
+    expect(desktopUi).toContain('this.ossGroup.toggleClass("is-collapsed", !oss || !this.ossExpanded);');
+    expect(desktopUi).toContain('this.ossConnectionButton.setButtonText(oss && this.ossExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"));');
+    expect(desktopUi).toContain('this.ossConnectionButton.buttonEl.setAttribute("aria-expanded", String(oss && this.ossExpanded));');
   });
 });

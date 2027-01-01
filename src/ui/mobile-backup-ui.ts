@@ -242,41 +242,28 @@ class MobilePlanEditorModal extends Modal {
     };
 
     textSetting(contentEl, tr("计划名称", "Plan name"), tr("用于识别这个知识库的备份计划", "A name for this backup plan"), name, (value) => { name = value; });
-    const connectionSection = contentEl.createDiv({ cls: "snapvault-mobile-accordion" });
-    const connectionHeader = connectionSection.createDiv({ cls: "snapvault-mobile-accordion-head" });
-    connectionHeader.setAttribute("role", "button");
-    connectionHeader.setAttribute("tabindex", "0");
-    connectionHeader.setAttribute("aria-expanded", "false");
-    const connectionTitle = connectionHeader.createDiv({ cls: "snapvault-mobile-accordion-title" });
-    connectionTitle.createSpan({ text: tr("OSS / S3 连接参数", "OSS / S3 connection") });
-    const connectionSummary = connectionTitle.createSpan({ cls: "snapvault-mobile-accordion-summary" });
-    const connectionToggleLabel = connectionHeader.createSpan({
-      cls: "snapvault-mobile-accordion-toggle",
-      text: tr("展开", "Expand"),
-    });
-    const connectionChevron = connectionHeader.createSpan({ cls: "snapvault-mobile-accordion-chevron" });
-    setIcon(connectionChevron, "chevron-down");
-    const connectionBody = connectionSection.createDiv({ cls: "snapvault-mobile-accordion-body" });
+    const connectionSetting = new Setting(contentEl).setName(tr("OSS / S3 连接参数", "OSS / S3 connection"));
+    const connectionBody = contentEl.createDiv({ cls: "snapvault-mobile-connection-fields" });
+    connectionBody.id = "snapvault-mobile-connection-fields";
+    connectionBody.hidden = true;
     let connectionExpanded = false;
-    const setConnectionExpanded = (expanded: boolean): void => {
-      connectionExpanded = expanded;
-      connectionSection.classList.toggle("is-expanded", expanded);
-      connectionHeader.setAttribute("aria-expanded", String(expanded));
-      connectionToggleLabel.setText(expanded ? tr("收起", "Collapse") : tr("展开", "Expand"));
-    };
-    const toggleConnection = (): void => setConnectionExpanded(!connectionExpanded);
-    connectionHeader.addEventListener("click", toggleConnection);
-    connectionHeader.addEventListener("keydown", (event: KeyboardEvent) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        toggleConnection();
-      }
+    connectionSetting.addButton((button) => {
+      button.setButtonText(tr("展开", "Expand"));
+      button.buttonEl.setAttribute("aria-expanded", "false");
+      button.buttonEl.setAttribute("aria-controls", connectionBody.id);
+      button.onClick(() => {
+        connectionExpanded = !connectionExpanded;
+        connectionBody.hidden = !connectionExpanded;
+        button.setButtonText(connectionExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"));
+        button.buttonEl.setAttribute("aria-expanded", String(connectionExpanded));
+      });
     });
     const updateConnectionSummary = (): void => {
       const providerName = provider === "s3" ? "S3" : tr("阿里云 OSS", "Alibaba Cloud OSS");
       const prefixText = prefix.trim().replace(/^\/+|\/+$/g, "");
       const bucketPath = bucket.trim() ? `${bucket.trim()}${prefixText ? `/${prefixText}` : ""}` : "";
-      connectionSummary.setText([providerName, bucketPath, region.trim()].filter(Boolean).join(" · "));
+      const summary = [providerName, bucketPath, region.trim()].filter(Boolean).join(" · ");
+      connectionSetting.setDesc(summary || tr("点击展开填写连接参数", "Expand to enter connection details"));
     };
     updateConnectionSummary();
     const connectionText = (label: string, description: string, value: string, onChange: (value: string) => void, placeholder = "", password = false): void => {

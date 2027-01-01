@@ -1,10 +1,12 @@
 import esbuild from "esbuild";
 import { readFileSync } from "node:fs";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 const prod = process.argv[2] === "production";
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 const banner = { js: `/* SnapVault ${pkg.version} — MIT licensed. Built from source. */` };
+const obsidianRuntimeShim = fileURLToPath(new URL("./src/platform/obsidian-runtime.ts", import.meta.url));
 const shared = {
   bundle: true,
   format: "cjs",
@@ -31,7 +33,10 @@ const mobileContext = await esbuild.context({
 const desktopContext = await esbuild.context({
   ...shared,
   entryPoints: ["src/desktop-main.ts"],
-  external: ["obsidian", "electron", "@codemirror/*", "@lezer/*"],
+  // main.js supplies the Obsidian API on globalThis before requiring desktop.js,
+  // so the desktop bundle never resolves the virtual "obsidian" module itself.
+  alias: { obsidian: obsidianRuntimeShim },
+  external: ["electron", "@codemirror/*", "@lezer/*"],
   platform: "node",
   outfile: "desktop.js",
 });

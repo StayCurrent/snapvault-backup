@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.6 — 2027-01-01 (SnapVault Backup；开发完成，待发布)
+
+- **Desktop runtime loader fix:** desktop previously tried `manifest.dir` (for example `.obsidian/plugins/snapvault-backup`, which is relative to the vault) directly with `require()`. Electron's renderer require is not anchored to the vault, so that failed with “Cannot find module '.obsidian/plugins/snapvault-backup/desktop.js'”. main.js now resolves the plugin directory against `adapter.getBasePath()` / `adapter.getFullPath()` and only requires absolute paths, with `createRequire` and a direct CommonJS compile as fallbacks. desktop.js also reads the Obsidian API from a global supplied by main.js (build-time alias `src/platform/obsidian-runtime.ts`) instead of resolving the virtual `obsidian` module from a Node module scope, and failures list every attempted path and loader.
+- **Native Settings row for OSS/S3 connection parameters:** the mobile plan editor and desktop plan editor no longer render a custom accordion header. Instead, the connection group is a standard Obsidian `Setting` row (“OSS / S3 连接参数” with a connection summary) plus a native button labelled “展开 / Expand” that toggles to “收起 / Collapse”. The input fields sit in a hidden container below the row; `aria-expanded` / `aria-controls` are still set. This targets the iOS rendering issue where the custom accordion header was not visible in 1.3.5 even though 1.3.5 was confirmed loaded (version heading and language buttons visible), while the plan name and backup-scope rows rendered normally.
+- **Same behaviour as before:** the mobile connection row remains directly below “计划名称” and above “备份内容”; the desktop row sits under “目标类型” and the Local/NAS selection stays outside the group. Fields start collapsed. 1.3.2's mobile OSS request-header compatibility is unchanged.
+- **Tests:** static assertions now cover the native `Setting` row, the hidden container and the toggle button instead of the removed custom accordion. 18 test files / 95 tests pass; typecheck and production build pass. Not yet published; 1.3.5 remains the latest GitHub release.
+
 ## 1.3.5 — 2026-12-31 (SnapVault Backup)
 
 - **Visible language switch on mobile:** the mobile settings page now shows both language choices as always-visible “简体中文 / English” buttons with an active state and `aria-pressed`. Switching re-renders the page immediately and persists the choice; opening a dropdown is no longer required.

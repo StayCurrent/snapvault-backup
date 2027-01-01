@@ -1,5 +1,5 @@
 import path from "node:path";
-import { App, Modal, Notice, Setting, setIcon } from "obsidian";
+import { App, Modal, Notice, Setting, setIcon, type ButtonComponent } from "obsidian";
 import { SnapVaultError, describeError } from "../core/errors";
 import { derivePlanId } from "../core/codec";
 import {
@@ -52,10 +52,8 @@ export class PlanModal extends Modal {
   private readonly state: FormState;
   private localGroup!: HTMLElement;
   private ossGroup!: HTMLElement;
-  private ossAccordion!: HTMLElement;
-  private ossAccordionHeader!: HTMLElement;
-  private ossAccordionSummary!: HTMLElement;
-  private ossToggleLabel!: HTMLElement;
+  private ossConnectionSetting!: Setting;
+  private ossConnectionButton!: ButtonComponent;
   private ossExpanded = false;
   private hybridGroup!: HTMLElement;
   private fullIntervalGroup!: HTMLElement;
@@ -177,33 +175,20 @@ export class PlanModal extends Modal {
         });
       });
 
-    this.ossAccordion = destination.createDiv({ cls: "snapvault-mobile-accordion snapvault-connection-accordion" });
-    this.ossAccordionHeader = this.ossAccordion.createDiv({ cls: "snapvault-mobile-accordion-head" });
-    this.ossAccordionHeader.setAttribute("role", "button");
-    this.ossAccordionHeader.setAttribute("tabindex", "0");
-    this.ossAccordionHeader.setAttribute("aria-expanded", "false");
-    const ossAccordionTitle = this.ossAccordionHeader.createDiv({ cls: "snapvault-mobile-accordion-title" });
-    ossAccordionTitle.createSpan({ text: tr("OSS / S3 连接参数", "OSS / S3 connection") });
-    this.ossAccordionSummary = ossAccordionTitle.createSpan({ cls: "snapvault-mobile-accordion-summary" });
-    this.ossToggleLabel = this.ossAccordionHeader.createSpan({
-      cls: "snapvault-mobile-accordion-toggle",
-      text: tr("展开", "Expand"),
+    this.ossConnectionSetting = new Setting(destination).setName(tr("OSS / S3 连接参数", "OSS / S3 connection"));
+    this.ossConnectionSetting.settingEl.addClass("snapvault-oss-connection-toggle");
+    this.ossConnectionSetting.addButton((button) => {
+      this.ossConnectionButton = button;
+      button.setButtonText(tr("展开", "Expand"));
+      button.buttonEl.setAttribute("aria-expanded", "false");
+      button.buttonEl.setAttribute("aria-controls", "snapvault-oss-connection-fields");
+      button.onClick(() => {
+        this.ossExpanded = !this.ossExpanded;
+        this.updateTargetVisibility();
+      });
     });
-    const ossAccordionChevron = this.ossAccordionHeader.createSpan({ cls: "snapvault-mobile-accordion-chevron" });
-    setIcon(ossAccordionChevron, "chevron-down");
-    const toggleOssAccordion = (): void => {
-      this.ossExpanded = !this.ossExpanded;
-      this.updateTargetVisibility();
-    };
-    this.ossAccordionHeader.addEventListener("click", toggleOssAccordion);
-    this.ossAccordionHeader.addEventListener("keydown", (event: KeyboardEvent) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        toggleOssAccordion();
-      }
-    });
-    const ossAccordionBody = this.ossAccordion.createDiv({ cls: "snapvault-mobile-accordion-body" });
-    this.ossGroup = ossAccordionBody.createDiv({ cls: "snapvault-form-group is-oss" });
+    this.ossGroup = destination.createDiv({ cls: "snapvault-form-group is-oss" });
+    this.ossGroup.id = "snapvault-oss-connection-fields";
     new Setting(this.ossGroup)
       .setName("地域与 Bucket")
       .setDesc("Bucket 应为私有。建议使用只授予该 Bucket 和备份前缀所需权限的 RAM 子账号。");
@@ -467,24 +452,24 @@ export class PlanModal extends Modal {
   }
 
   private updateTargetVisibility(): void {
-    this.localGroup.toggleClass("is-collapsed", this.state.kind !== "local");
     const oss = this.state.kind === "oss";
-    this.ossAccordion.toggleClass("is-collapsed", !oss);
-    this.ossAccordion.toggleClass("is-expanded", oss && this.ossExpanded);
-    this.ossAccordionHeader.setAttribute("aria-expanded", String(oss && this.ossExpanded));
-    this.ossToggleLabel.setText(oss && this.ossExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"));
-    this.ossGroup.removeClass("is-collapsed");
+    this.localGroup.toggleClass("is-collapsed", this.state.kind !== "local");
+    this.ossConnectionSetting.settingEl.hidden = !oss;
+    this.ossGroup.toggleClass("is-collapsed", !oss || !this.ossExpanded);
+    this.ossConnectionButton.setButtonText(oss && this.ossExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"));
+    this.ossConnectionButton.buttonEl.setAttribute("aria-expanded", String(oss && this.ossExpanded));
     this.updateConnectionSummary();
   }
 
   private updateConnectionSummary(): void {
-    if (!this.ossAccordionSummary) return;
+    if (!this.ossConnectionSetting) return;
     const providerName = this.state.provider === "s3" ? "S3" : tr("阿里云 OSS", "Alibaba Cloud OSS");
     const prefixText = this.state.prefix.trim().replace(/^\/+|\/+$/g, "");
     const bucketPath = this.state.bucket.trim()
       ? `${this.state.bucket.trim()}${prefixText ? `/${prefixText}` : ""}`
       : "";
-    this.ossAccordionSummary.setText([providerName, bucketPath, this.state.region.trim()].filter(Boolean).join(" · "));
+    const summary = [providerName, bucketPath, this.state.region.trim()].filter(Boolean).join(" · ");
+    this.ossConnectionSetting.setDesc(summary || tr("点击展开填写连接参数", "Expand to enter connection details"));
   }
 
   private updateScheduleVisibility(): void {
