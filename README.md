@@ -91,7 +91,7 @@ Besides the native Alibaba Cloud OSS API, target type also offers **S3-compatibl
 
 ### 快速开始
 
-1. 在 Obsidian 的 **设置 → 第三方插件 → 社区插件市场**搜索 **SnapVault** 并安装；也可以从 GitHub Releases 下载 `main.js`、`desktop.js`、`manifest.json`、`styles.css`，放入知识库的 `.obsidian/plugins/snapvault-backup/` 后启用。移动端也需要同一组文件；`desktop.js` 只在桌面端按需加载。
+1. 在 Obsidian 的 **设置 → 第三方插件 → 社区插件市场**搜索 **SnapVault** 并安装；也可以从 GitHub Releases 下载 `main.js`、`manifest.json`、`styles.css`，放入知识库的 `.obsidian/plugins/snapvault-backup/` 后启用。移动端和桌面端使用同一组三个标准文件；从 1.3.9 起桌面实现已内嵌在 `main.js` 中，不需要另外的 `desktop.js`。
 2. 打开 SnapVault 设置，点击 **新建备份计划**，选择目标（桌面端：本地文件夹/NAS、阿里云 OSS 或 S3；移动端：OSS 或 S3），填写目标配置并保存。也可以点击 **导入** 读取此前导出的计划文件（仅桌面端）；在预览中只勾选需要的一个或多个计划，确认导入后再检查并启用。
 3. 点击计划卡片上的 **立即备份…**，选择全量或增量并确认。首次备份总是全量。完成后可运行 **验证恢复点**，再尝试恢复到新文件夹。
 
@@ -150,7 +150,7 @@ SnapVault 是独立项目，与 Obsidian 官方及阿里云不存在隶属、合
 
 ### Quick start
 
-1. In Obsidian, open Settings → Community plugins → Community plugins marketplace, search for SnapVault, and install it. Alternatively, download main.js, desktop.js, manifest.json, and styles.css from GitHub Releases and place them in `.obsidian/plugins/snapvault-backup/` inside your vault. Mobile uses the same files; desktop.js is loaded only on desktop.
+1. In Obsidian, open Settings → Community plugins → Community plugins marketplace, search for SnapVault, and install it. Alternatively, download main.js, manifest.json, and styles.css from GitHub Releases and place them in `.obsidian/plugins/snapvault-backup/` inside your vault. Mobile and desktop use the same three standard files; since 1.3.9 the desktop implementation is embedded in main.js, so no separate desktop.js file is required.
 2. Open SnapVault settings and select New backup plan. Choose a destination (desktop: local folder/NAS, Alibaba Cloud OSS or S3; mobile: OSS or S3), fill in the destination settings, and save. On desktop you can also select Import to load a previously exported plan file, check only the plan or plans you want in the preview, confirm the import, then review and enable them.
 3. Select Back up now… on the plan card, choose Full or Incremental, and confirm. The first backup is always full. After it completes, run Verify recovery point and try restoring into a new folder.
 

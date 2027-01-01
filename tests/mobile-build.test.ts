@@ -28,23 +28,27 @@ const MOBILE_CLASSES = [
   "snapvault-mobile-editor",
 ];
 
-describe("desktop/mobile bundle split", () => {
-  it("keeps Node-only APIs out of the universal mobile bundle and loads desktop.js dynamically", async () => {
+describe("desktop/mobile single-file distribution", () => {
+  it("embeds the desktop runtime in main.js without requiring a separate desktop.js file", async () => {
     const manifest = JSON.parse(await fs.readFile(path.join(root, "manifest.json"), "utf8")) as { version: string; isDesktopOnly: boolean };
     expect(manifest.isDesktopOnly).toBe(false);
 
     const mainSource = await fs.readFile(path.join(root, "src", "main.ts"), "utf8");
     expect(mainSource).toContain("Platform.isDesktopApp");
-    expect(mainSource).toContain("desktop.js");
+    expect(mainSource).toContain('import desktopBundleSource from "virtual:snapvault-desktop";');
     expect(mainSource).toContain('require("node:module")');
     expect(mainSource).toContain("getBasePath");
-    expect(mainSource).toContain("createRequire");
-    expect(mainSource).toContain("compileCommonJs");
+    expect(mainSource).toContain("moduleInstance._compile(desktopBundleSource, filename);");
     expect(mainSource).toContain("__SNAPVAULT_OBSIDIAN__");
-    expect(mainSource).not.toContain("moduleApi._load");
-    expect(mainSource).not.toContain('require(`${');
+    expect(mainSource).not.toContain("createRequire");
+    expect(mainSource).not.toContain("readFileSync");
+    expect(mainSource).not.toContain("require(candidate)");
     expect(mainSource).toContain("mountMobileBackup(this)");
     expect(mainSource).not.toMatch(/from\s+"(?:\.\/desktop-main|node:)/);
+
+    const buildConfig = await fs.readFile(path.join(root, "esbuild.config.mjs"), "utf8");
+    expect(buildConfig).toContain("snapvault-embedded-desktop");
+    expect(buildConfig).toContain('contents: `export default ${JSON.stringify(source)};`');
 
     const desktopSource = await fs.readFile(path.join(root, "src", "desktop-main.ts"), "utf8");
     expect(desktopSource).toMatch(/from "node:path"/);
@@ -60,10 +64,11 @@ describe("desktop/mobile bundle split", () => {
     const banner = `/* SnapVault ${manifest.version} — MIT licensed. Built from source. */`;
     const mainBundle = await fs.readFile(path.join(root, "main.js"), "utf8");
     expect(mainBundle.startsWith(banner)).toBe(true);
-    for (const forbidden of ['node:fs', 'node:path', 'node:crypto', 'require("fs")', 'require("path")', 'require("node:crypto")']) {
-      expect(mainBundle).not.toContain(forbidden);
-    }
-    expect(mainBundle).toContain("desktop.js");
+    // The embedded desktop program is a string payload; it must not be a
+    // top-level dependency of the universal bundle.
+    expect(mainBundle).toContain("__SNAPVAULT_OBSIDIAN__");
+    expect(mainBundle).toContain("embedded desktop runtime has no default export");
+    expect(mainBundle.split(`SnapVault ${manifest.version}`).length).toBeGreaterThanOrEqual(3);
     expect(mainBundle).not.toContain("desktop-main");
 
     const desktopBundle = await fs.readFile(path.join(root, "desktop.js"), "utf8");

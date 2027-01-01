@@ -2,9 +2,9 @@
  * Build-time alias for the desktop bundle only (see esbuild.config.mjs).
  *
  * main.js captures the Obsidian API and publishes it on globalThis before
- * requiring desktop.js. This keeps desktop.js from having to resolve the
- * virtual "obsidian" module from a Node module scope, which is unreliable
- * across Obsidian/Electron versions.
+ * compiling the embedded desktop program. This keeps the desktop bundle from
+ * having to resolve the virtual "obsidian" module from a Node module scope,
+ * which is unreliable across Obsidian/Electron versions.
  *
  * Every named member imported from "obsidian" anywhere in src/ must be listed
  * here so esbuild can bind the named imports statically.

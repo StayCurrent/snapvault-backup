@@ -1,5 +1,6 @@
 import * as obsidianApi from "obsidian";
 import { Notice, Platform, Plugin } from "obsidian";
+import desktopBundleSource from "virtual:snapvault-desktop";
 import { mountMobileBackup } from "./ui/mobile-backup-ui";
 
 type DesktopPlugin = new (app: unknown, manifest: unknown) => Plugin;
@@ -9,15 +10,13 @@ type NodeModuleInstance = {
   exports: unknown;
   _compile: (content: string, filename: string) => void;
 };
-type NodeModuleApi = {
-  new (id: string, parent?: unknown): NodeModuleInstance;
-  createRequire?: (filename: string) => (request: string) => unknown;
-};
+type NodeModuleApi = new (id: string, parent?: unknown) => NodeModuleInstance;
 
 /**
- * Universal entry point. It only imports pure Web modules; the desktop runtime
- * lives in a separate desktop.js bundle that is required dynamically on desktop
- * only. This keeps node:fs/node:path/node:crypto out of the mobile bundle.
+ * Universal entry point. The desktop implementation is embedded as a source
+ * string and compiled only on desktop, so installing the plugin requires only
+ * the three standard Obsidian files (main.js, manifest.json, styles.css).
+ * Mobile never compiles the desktop program or loads Node built-ins.
  */
 export default class SnapVaultBackupBootstrap extends Plugin {
   private desktopImpl?: Plugin;
@@ -27,92 +26,40 @@ export default class SnapVaultBackupBootstrap extends Plugin {
     if (Platform.isDesktopApp) {
       try {
         const meta = this.manifest as unknown as { dir?: string; id: string };
-        const adapter = this.app.vault.adapter as unknown as {
-          getBasePath?: () => string;
-          getFullPath?: (normalizedPath: string) => string;
-        };
+        const adapter = this.app.vault.adapter as unknown as { getBasePath?: () => string };
         const base = adapter.getBasePath?.();
         const normalize = (value: string): string => value.replace(/\\/g, "/").replace(/\/+$/, "");
         const isAbsolute = (value: string): boolean =>
           /^[A-Za-z]:\//.test(value) || value.startsWith("/") || value.startsWith("//");
         const rawDir = typeof meta.dir === "string" ? normalize(meta.dir) : "";
-        const pluginDirs = new Set<string>();
+        let pluginDir = "";
         if (rawDir) {
           if (isAbsolute(rawDir)) {
-            pluginDirs.add(rawDir);
+            pluginDir = rawDir;
           } else if (base) {
-            pluginDirs.add(`${normalize(base)}/${rawDir.replace(/^\.?\//, "")}`);
-          }
-          if (!isAbsolute(rawDir) && adapter.getFullPath) {
-            try {
-              const full = adapter.getFullPath(rawDir);
-              if (typeof full === "string" && full.length > 0) pluginDirs.add(normalize(full));
-            } catch {
-              // getFullPath is optional; the base-path candidates below remain.
-            }
+            pluginDir = `${normalize(base)}/${rawDir.replace(/^\.?\//, "")}`;
           }
         }
-        if (base) pluginDirs.add(`${normalize(base)}/.obsidian/plugins/${meta.id}`);
-        if (pluginDirs.size === 0) {
-          throw new Error("Cannot resolve plugin directory (manifest.dir / adapter.getBasePath missing)");
+        if (!pluginDir && base) pluginDir = `${normalize(base)}/.obsidian/plugins/${meta.id}`;
+        if (!pluginDir) {
+          const cwd = normalize(process.cwd());
+          pluginDir = isAbsolute(cwd) ? `${cwd}/.obsidian/plugins/${meta.id}` : "snapvault-embedded";
         }
+        // The filename is used only for module resolution and stack traces.
+        // The desktop source itself is embedded in this file; desktop.js is not
+        // read from disk.
+        const filename = `${pluginDir}/desktop.js`;
 
-        // Provide the Obsidian API to desktop.js without requiring the virtual
-        // "obsidian" module from inside a dynamically loaded Node module. The
-        // desktop bundle aliases "obsidian" to src/platform/obsidian-runtime.ts.
+        // The embedded desktop bundle aliases "obsidian" to a shim that reads
+        // this global, so it never has to resolve the virtual module itself.
         (globalThis as Record<string, unknown>).__SNAPVAULT_OBSIDIAN__ = obsidianApi;
+        const moduleApi = require("node:module") as NodeModuleApi;
+        const moduleInstance = new moduleApi(filename);
+        moduleInstance.filename = filename;
+        moduleInstance._compile(desktopBundleSource, filename);
+        const loaded = moduleInstance.exports as DesktopModule;
+        if (!loaded?.default) throw new Error("embedded desktop runtime has no default export");
 
-        let nodeModuleApi: NodeModuleApi | undefined;
-        let nativeRequire: ((request: string) => unknown) | undefined;
-        try {
-          nodeModuleApi = require("node:module") as NodeModuleApi;
-          nativeRequire = nodeModuleApi.createRequire?.(`${Array.from(pluginDirs)[0]}/desktop.js`);
-        } catch {
-          // Fall back to the require that Obsidian/Electron provides.
-        }
-        const compileCommonJs = (candidate: string): unknown => {
-          if (!nodeModuleApi || !nativeRequire) return undefined;
-          // A vault (or an ancestor folder) may contain package.json with
-          // "type": "module". Compile the bundled CJS file directly so it still
-          // loads in that case. desktop.js only requires Node built-ins.
-          const fsApi = nativeRequire("fs") as { readFileSync: (file: string, encoding: string) => string };
-          const moduleInstance = new nodeModuleApi(candidate);
-          moduleInstance.filename = candidate;
-          moduleInstance._compile(fsApi.readFileSync(candidate, "utf8"), candidate);
-          return moduleInstance.exports;
-        };
-
-        let loaded: DesktopModule | undefined;
-        const failures: string[] = [];
-        for (const dir of pluginDirs) {
-          const candidate = `${dir}/desktop.js`;
-          const loaders: Array<{ label: string; load: () => unknown }> = [
-            { label: "require", load: () => require(candidate) },
-          ];
-          if (nativeRequire) {
-            loaders.push({ label: "createRequire", load: () => nativeRequire!(candidate) });
-          }
-          if (nodeModuleApi && nativeRequire) {
-            loaders.push({ label: "compileCommonJs", load: () => compileCommonJs(candidate) });
-          }
-          for (const loader of loaders) {
-            try {
-              const result = loader.load() as DesktopModule;
-              if (result?.default) {
-                loaded = result;
-                break;
-              }
-              failures.push(`${candidate} (${loader.label}): module has no default export`);
-            } catch (error) {
-              const message = error instanceof Error ? error.message : String(error);
-              failures.push(`${candidate} (${loader.label}): ${message}`);
-            }
-          }
-          if (loaded?.default) break;
-        }
-        if (!loaded?.default) {
-          throw new Error(`desktop runtime unavailable. ${failures.join(" | ")}`.slice(0, 1000));
-        }
         const impl = new loaded.default(this.app, this.manifest);
         const forward = [
           "loadData",

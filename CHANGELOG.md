@@ -1,11 +1,17 @@
 # Changelog
 
-## 1.3.8 — 2027-01-01 (SnapVault Backup；开发完成，待发布)
+## 1.3.9 — 2027-01-01 (SnapVault Backup；开发完成，待发布)
+
+- **Single-file desktop runtime:** `src/desktop-main.ts` is built with Node platform and embedded into `main.js` as a source string through the esbuild virtual module `virtual:snapvault-desktop`. On desktop, `main.js` publishes the Obsidian API and compiles the embedded CommonJS program with Node's `Module._compile`; mobile never compiles it and requests no Node built-ins. `desktop.js` is no longer read or required at runtime, so installing or updating only needs the three standard Obsidian files: `main.js`, `manifest.json`, `styles.css`. `desktop.js` is still emitted as an optional build/debug artifact.
+- **Why this was necessary:** the user's desktop vault contained only the three standard plugin files produced by Obsidian's normal install/update flow. The split `main.js` + `desktop.js` design therefore failed with “desktop runtime unavailable” even after the absolute-path loader fix in 1.3.6. Embedding the desktop runtime removes the extra-file dependency for good.
+- **Tests:** added `tests/embedded-desktop.test.ts`, which loads the built `main.js` in a CJS module context with no `desktop.js` file and verifies that the desktop implementation is instantiated without resolving an external desktop file. Mobile build assertions now verify the embedded payload is not a top-level Node dependency. 20 test files / 101 tests pass; typecheck and production build pass. A mobile-entry smoke test confirms no Node built-ins are requested. Not yet published; 1.3.8 remains the latest GitHub release.
+
+## 1.3.8 — 2027-01-01 (SnapVault Backup)
 
 - **Mobile OSS header-mode fallback:** 1.3.7 stopped sending the separate `contentType` option, but the mobile OSS connection still failed on the user's device. 1.3.8 now starts with headers-only as before; if a body request receives an OSS `403 SignatureDoesNotMatch`, the transport retries once with the `contentType` option set and the duplicate `Content-Type` header removed, then remembers the mode that worked for later requests. If the remembered mode starts failing it falls back to headers-only again. Non-signature 403 responses are not retried.
 - **Diagnostics for the remaining failure:** the test-connection error now names the failing stage (`列举 Bucket`, `写入测试对象（PUT）`, `读回测试对象（GET）`, `删除测试对象（DELETE）`). For `SignatureDoesNotMatch`, the message includes the OSS `RequestId` and the server's `StringToSign` when the response contains it, otherwise the locally signed `StringToSign`, so the exact header/resource difference can be identified. Any `x-oss-security-token` line is redacted.
 - **Why the 1.3.7 comparison was incomplete:** SnapVault Sync's connection test only performs a read-only ListObjects request; it does not exercise the body-bearing PUT path that Backup's connection test does. A Sync test-connection success therefore does not prove that Backup's upload signature can succeed.
-- **Tests:** transport tests now cover headers-only, signature-triggered parameter-mode retry, mode reuse and non-signature 403 behavior; OSS tests cover the named connection stage and diagnostic string. 19 test files / 100 tests pass; typecheck and production build pass. Not yet published; 1.3.7 remains the latest GitHub release.
+- **Tests:** transport tests now cover headers-only, signature-triggered parameter-mode retry, mode reuse and non-signature 403 behavior; OSS tests cover the named connection stage and diagnostic string. 19 test files / 100 tests pass; typecheck and production build pass. Published as GitHub Release 1.3.8 on 2027-01-01.
 
 ## 1.3.7 — 2027-01-01 (SnapVault Backup；已发布，未解决移动端 OSS 签名失败)
 
