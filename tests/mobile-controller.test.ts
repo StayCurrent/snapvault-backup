@@ -36,7 +36,7 @@ function makeApp(adapter: FakeVaultAdapter): TestApp {
 function makePlugin(app: TestApp): Plugin {
   return {
     app,
-    manifest: { id: "snapvault-backup", version: "1.3.9" },
+    manifest: { id: "snapvault-backup", version: "1.3.10" },
   } as unknown as Plugin;
 }
 
@@ -98,6 +98,7 @@ describe("MobileBackupController", () => {
     await controller.savePlan(plan, CREDENTIAL);
     expect(controller.state.plans).toHaveLength(1);
     expect(controller.hasCredential(plan.id)).toBe(true);
+    expect(controller.savedCredential(plan.id)).toEqual(CREDENTIAL);
     const stored = storage.getItem("mobile-test") ?? "";
     expect(stored).toContain(plan.id);
     expect(stored).not.toContain(CREDENTIAL.accessKeySecret);

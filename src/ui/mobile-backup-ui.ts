@@ -116,7 +116,10 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
       });
     }
     if (runtime?.lastError) {
-      card.createDiv({ cls: "snapvault-mobile-error", text: runtime.lastError });
+      card.createDiv({
+        cls: "snapvault-mobile-error",
+        text: tr(`上次备份错误：${runtime.lastError}`, `Last backup error: ${runtime.lastError}`),
+      });
     }
     if (verificationLine(runtime)) card.createDiv({ cls: "snapvault-mobile-muted", text: verificationLine(runtime) });
     if (cleanupLine(runtime)) card.createDiv({ cls: "snapvault-mobile-muted", text: cleanupLine(runtime) });
@@ -199,6 +202,7 @@ class MobilePlanEditorModal extends Modal {
     contentEl.addClass("snapvault-settings", "snapvault-mobile-editor");
     this.titleEl.setText(this.existing ? tr("编辑移动端备份计划", "Edit mobile backup plan") : tr("新建移动端备份计划", "New mobile backup plan"));
     const existingTarget = this.existing?.target.kind === "oss" ? this.existing.target : undefined;
+    const savedCredential = this.existing ? this.controller.savedCredential(this.existing.id) : null;
     let name = this.existing?.name ?? defaultMobilePlanName();
     let provider: "aliyun" | "s3" = existingTarget?.provider === "s3" ? "s3" : "aliyun";
     let region = existingTarget?.region ?? "cn-hangzhou";
@@ -278,9 +282,34 @@ class MobilePlanEditorModal extends Modal {
     connectionText("Bucket", tr("私有 Bucket 名称", "Private bucket name"), bucket, (value) => { bucket = value; updateConnectionSummary(); });
     connectionText("Prefix", tr("可选的对象前缀", "Optional object prefix"), prefix, (value) => { prefix = value; updateConnectionSummary(); }, "snapvault");
     connectionText("Endpoint", tr("留空使用默认地址；自定义时必须为 HTTPS 主机", "Leave empty for the default endpoint; a custom endpoint must be an HTTPS origin"), endpoint, (value) => { endpoint = value; }, provider === "s3" ? "https://s3.example.com" : "https://oss-cn-hangzhou.aliyuncs.com");
-    connectionText("AccessKey ID", this.existing ? tr("留空保持已保存凭据；填写则替换", "Leave blank to keep the saved credential; fill both to replace it") : tr("仅保存在本机 SecretStorage", "Stored only in local SecretStorage"), "", (value) => { accessKeyId = value; }, "", false);
-    connectionText(tr("AccessKey Secret", "AccessKey Secret"), "", "", (value) => { accessKeySecret = value; }, "", true);
-    connectionText(tr("安全令牌（可选）", "Security token (optional)"), "", "", (value) => { securityToken = value; }, "", true);
+    connectionText(
+      "AccessKey ID",
+      savedCredential
+        ? tr("已保存；留空保持不变，填写则替换", "Saved; leave blank to keep it, fill both to replace")
+        : this.existing
+          ? tr("尚未保存可用凭据；请填写", "No saved usable credential; enter one")
+          : tr("仅保存在本机 SecretStorage", "Stored only in local SecretStorage"),
+      "",
+      (value) => { accessKeyId = value; },
+      savedCredential ? tr("已保存", "Saved") : "",
+      false,
+    );
+    connectionText(
+      tr("AccessKey Secret", "AccessKey Secret"),
+      savedCredential ? tr("已保存；留空保持不变", "Saved; leave blank to keep it") : "",
+      "",
+      (value) => { accessKeySecret = value; },
+      savedCredential ? tr("已保存", "Saved") : "",
+      true,
+    );
+    connectionText(
+      tr("安全令牌（可选）", "Security token (optional)"),
+      savedCredential?.securityToken ? tr("已保存；留空保持不变", "Saved; leave blank to keep it") : "",
+      "",
+      (value) => { securityToken = value; },
+      savedCredential?.securityToken ? tr("已保存", "Saved") : "",
+      true,
+    );
     new Setting(contentEl).setName(tr("备份内容", "Backup scope")).addDropdown((dropdown) => dropdown
       .addOption("notes", tr("笔记与附件", "Notes and attachments"))
       .addOption("notes-and-settings", tr("笔记、附件与安全配置", "Notes, attachments and safe configuration"))
@@ -330,12 +359,13 @@ class MobilePlanEditorModal extends Modal {
       .addButton((button) => button.setButtonText(tr("测试连接", "Test connection")).onClick(async () => {
         errorEl.setText("");
         const typed = credential();
-        if (!typed || !typed.accessKeyId || !typed.accessKeySecret) {
-          errorEl.setText(tr("测试连接需要填写当前凭据。", "Enter the credentials to test this connection."));
+        const testCredential = typed ?? (this.existing ? this.controller.savedCredential(this.existing.id) : null);
+        if (!testCredential || !testCredential.accessKeyId || !testCredential.accessKeySecret) {
+          errorEl.setText(tr("测试连接需要填写完整的 AccessKey ID 与 Secret。", "Enter a complete AccessKey ID and Secret to test this connection."));
           return;
         }
         try {
-          await this.controller.testTarget(target(), typed);
+          await this.controller.testTarget(target(), testCredential);
           new Notice(tr("对象存储连接测试通过。", "Object-storage connection test passed."), 6000);
         } catch (error) {
           errorEl.setText(localizeText(describeError(error)));

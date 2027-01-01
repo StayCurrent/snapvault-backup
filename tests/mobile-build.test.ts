@@ -57,10 +57,12 @@ describe("desktop/mobile single-file distribution", () => {
     const controllerSource = await fs.readFile(path.join(root, "src", "ui", "mobile-backup-controller.ts"), "utf8");
     expect(controllerSource.match(/contentMd5: false/g)).toHaveLength(2);
     expect(controllerSource.match(/bodylessContentType: "application\/x-www-form-urlencoded"/g)).toHaveLength(2);
+    expect(controllerSource.match(/headViaRange: true/g)).toHaveLength(2);
     const transportSource = await fs.readFile(path.join(root, "src", "platform", "obsidian-http.ts"), "utf8");
     expect(transportSource).toContain("private contentTypeAsParameter = false;");
     expect(transportSource).toContain("isSignatureMismatch(first)");
     expect(transportSource).toContain("this.toParams(request, contentType)");
+    expect(transportSource).toContain("detail.slice(0, 300)");
 
     const banner = `/* SnapVault ${manifest.version} — MIT licensed. Built from source. */`;
     const mainBundle = await fs.readFile(path.join(root, "main.js"), "utf8");
@@ -107,11 +109,13 @@ describe("desktop/mobile single-file distribution", () => {
     expect(ui).toContain('languageSetting.controlEl.createDiv({ cls: "snapvault-mobile-language-switch" })');
     expect(ui).toContain('"aria-pressed": String(active)');
     expect(ui).toContain("if (this.controller.language === option.value) return;");
+    expect(ui).toContain("this.controller.savedCredential(this.existing.id)");
+    expect(ui).toContain("const testCredential = typed ?? (this.existing ? this.controller.savedCredential(this.existing.id) : null);");
     // The native settings row must follow the plan-name field; its fields stay in a hidden container until expanded.
     expect(ui.indexOf('textSetting(contentEl, tr("计划名称", "Plan name")')).toBeLessThan(ui.indexOf("const connectionSetting = new Setting(contentEl)"));
     expect(ui).toMatch(/new Setting\(connectionBody\)\.setName\(tr\("目标类型", "Target type"\)\)/);
     expect(ui).toContain('connectionText("Bucket"');
-    expect(ui).toContain('connectionText("AccessKey ID"');
+    expect(ui).toMatch(/connectionText\(\s*"AccessKey ID"/);
     // Backup content, schedule and retention settings remain outside the collapsible connection group.
     expect(ui).toContain('new Setting(contentEl).setName(tr("备份内容", "Backup scope"))');
     expect(ui).toContain('new Setting(contentEl).setName(tr("备份策略", "Backup strategy"))');

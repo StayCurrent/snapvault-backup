@@ -38,6 +38,11 @@ export interface OssTargetOptions {
    * signing keeps the request and OSS V1 signature aligned.
    */
   bodylessContentType?: string;
+  /**
+   * Avoid HEAD on mobile: some requestUrl bridges mishandle empty body
+   * responses from HEAD. A one-byte ranged GET returns the same metadata.
+   */
+  headViaRange?: boolean;
 }
 
 const xmlParser = new XMLParser({
@@ -144,6 +149,7 @@ export class OssTarget implements StorageTarget {
   private readonly provider: "aliyun" | "s3";
   private readonly contentMd5: boolean;
   private readonly bodylessContentType?: string;
+  private readonly headViaRange: boolean;
 
   constructor(
     config: OssTargetConfig,
@@ -170,6 +176,7 @@ export class OssTarget implements StorageTarget {
     this.clock = clock;
     this.contentMd5 = options.contentMd5 !== false;
     this.bodylessContentType = options.bodylessContentType;
+    this.headViaRange = options.headViaRange === true;
     this.origin = normalizeEndpoint(config.endpoint, bucket, region, this.provider);
     this.remotePrefix = prefix ? `${prefix}/` : "";
     this.description = `${this.provider === "s3" ? "S3 兼容对象存储" : "阿里云 OSS"}：${bucket}${prefix ? `/${prefix}` : ""}（${region}）`;
@@ -405,14 +412,31 @@ export class OssTarget implements StorageTarget {
 
   async head(key: string): Promise<StoredObjectInfo | null> {
     const remoteKey = this.remoteKey(key);
-    const response = await this.signedSend({
-      method: "HEAD",
-      remoteKey,
-      expectedStatuses: [200],
-      parseErrorAs: "none",
-    });
+    const response = this.headViaRange
+      ? await this.signedSend({
+          method: "GET",
+          remoteKey,
+          headers: { Range: "bytes=0-0" },
+          expectedStatuses: [200, 206, 416],
+          parseErrorAs: "none",
+        })
+      : await this.signedSend({
+          method: "HEAD",
+          remoteKey,
+          expectedStatuses: [200],
+          parseErrorAs: "none",
+        });
     if (response.status === 404) return null;
-    const size = Number(headerValue(response.headers, "content-length") ?? "0");
+    let size: number;
+    if (this.headViaRange) {
+      const contentRange = headerValue(response.headers, "content-range");
+      const total = contentRange ? contentRange.split("/").pop() ?? "" : "";
+      size = total && total !== "*"
+        ? Number(total)
+        : Number(headerValue(response.headers, "content-length") ?? "0");
+    } else {
+      size = Number(headerValue(response.headers, "content-length") ?? "0");
+    }
     const etagRaw = headerValue(response.headers, "etag");
     const lastModifiedRaw = headerValue(response.headers, "last-modified");
     const lastModified = lastModifiedRaw && !Number.isNaN(Date.parse(lastModifiedRaw))

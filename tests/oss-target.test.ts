@@ -276,6 +276,25 @@ describe("OssTarget with an in-memory OSS transport", () => {
     expect(deletes.every((request) => request.headers["Content-Type"] === "application/x-www-form-urlencoded")).toBe(true);
   });
 
+  it("uses a one-byte ranged GET instead of HEAD when the mobile bridge option is enabled", async () => {
+    const fake = new FakeOss(fixedNow);
+    const mobile = new OssTarget(config, credential, fake, fixedNow, {
+      contentMd5: false,
+      bodylessContentType: "application/x-www-form-urlencoded",
+      headViaRange: true,
+    });
+    const payload = new TextEncoder().encode("hello");
+    expect(await mobile.putIfAbsent("probe", payload)).toBe(true);
+    expect(await mobile.putIfAbsent("probe", payload)).toBe(false);
+    const info = await mobile.head("probe");
+    expect(info?.size).toBe(payload.byteLength);
+    expect(await mobile.head("missing")).toBeNull();
+
+    const rangeRequests = fake.requests.filter((request) => request.method === "GET" && request.headers.Range === "bytes=0-0");
+    expect(rangeRequests.length).toBeGreaterThanOrEqual(4);
+    expect(fake.requests.some((request) => request.method === "HEAD")).toBe(false);
+  });
+
   it("puts, heads, reads, and deletes a content object under a unicode prefix", async () => {
     const fake = new FakeOss(fixedNow);
     const target = makeTarget(fake);

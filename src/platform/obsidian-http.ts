@@ -57,7 +57,12 @@ export class ObsidianHttpTransport implements HttpTransport {
       return this.toResponse(first);
     } catch (error) {
       if (error instanceof SnapVaultError) throw error;
-      throw new SnapVaultError("OSS_NETWORK", "无法连接阿里云 OSS，请检查网络和 Endpoint。", { cause: error });
+      const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      throw new SnapVaultError(
+        "OSS_NETWORK",
+        `无法连接阿里云 OSS（${request.method}）。请检查网络和 Endpoint。${detail ? ` 错误：${detail.slice(0, 300)}` : ""}`,
+        { cause: error },
+      );
     }
   }
 

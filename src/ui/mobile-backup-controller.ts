@@ -76,6 +76,7 @@ export class MobileBackupController {
       return new OssTarget(validateMobileTargetConfig(plan.target), credential, new ObsidianHttpTransport(), undefined, {
         contentMd5: false,
         bodylessContentType: "application/x-www-form-urlencoded",
+        headViaRange: true,
       });
     });
     for (const runtime of Object.values(this.backupState.runtime)) {
@@ -189,6 +190,10 @@ export class MobileBackupController {
     return this.secrets.getOssCredential(planId) !== null;
   }
 
+  savedCredential(planId: string): OssCredential | null {
+    return this.secrets.getOssCredential(planId);
+  }
+
   async savePlan(planInput: BackupPlan, credentialInput?: OssCredential | null): Promise<BackupPlan> {
     this.ensureIdle();
     const now = new Date();
@@ -263,6 +268,7 @@ export class MobileBackupController {
     const target = new OssTarget(validateMobileTargetConfig(config), credential, new ObsidianHttpTransport(), undefined, {
       contentMd5: false,
       bodylessContentType: "application/x-www-form-urlencoded",
+      headViaRange: true,
     });
     await target.testConnection();
   }

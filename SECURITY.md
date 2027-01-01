@@ -4,7 +4,7 @@ SnapVault handles valuable notes and cloud credentials. Please report suspected 
 
 Until a dedicated security contact is published with the repository, use the hosting platform's private vulnerability-reporting feature for this repository.
 
-## Security model in 1.3.9
+## Security model in 1.3.10
 
 - Obsidian plugin for desktop and mobile (Android/iOS). Mobile supports only Alibaba Cloud OSS and S3-compatible object storage; local/NAS targets remain desktop-only.
 - `main.js` is the universal entry. Since 1.3.9 the desktop implementation is embedded in `main.js` as a source string and compiled with `Module._compile` only when `Platform.isDesktopApp`; `desktop.js` is no longer required at runtime. Mobile never compiles the desktop program or executes Node file/path/crypto modules.
