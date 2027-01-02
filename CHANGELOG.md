@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.12 — 2027-01-02 (SnapVault Backup；开发完成，待发布)
+## 1.3.12 — 2027-01-02 (SnapVault Backup)
 
 - **Live mobile status area:** the mobile settings page now has a status panel that stays visible above the plans. While a backup, verification or restore runs, it shows the plan name, phase, processed/total files, uploaded objects and bytes, current path and a progress bar. While idle it summarises enabled plans, the latest success, unfinished attempts and plans with errors. Progress is painted in place, so per-file upload events no longer rebuild the whole settings page or every plan card.
 - **Flatter backup-plan cards:** plan entries no longer use the heavy raised-card shadow. They now use a low-contrast background, subtle border and smaller corner radius, so the plan list sits inside the page instead of protruding from it.
@@ -9,7 +9,7 @@
 - **Desktop-aligned explanatory content:** mobile now shows the same disclaimer, backup-and-restore explanation, data/credential privacy notes and optional Afdian support card as desktop. The explanatory cards explicitly state that mobile supports only Alibaba Cloud OSS and S3-compatible storage (no local folders/NAS), and the page points users who need end-to-end encrypted multi-device sync to the SnapVault Sync plugin.
 - **Tag-style identifiers:** the loaded version is shown as a compact tag chip with a tag icon, and OSS / S3 targets use the same tag treatment instead of an undifferentiated badge. The target tag still names the bucket/prefix/region beside it.
 - **Recovery-point polish:** refresh is ignored while a per-point verification is running, preventing the list from being reloaded mid-action.
-- **Tests:** 20 test files / 108 tests pass; typecheck and production build pass. Added coverage for live backup/verification/restore progress and updated the static UI assertions. This 1.3.12 candidate has not been pushed or published; 1.3.11 remains the latest GitHub release.
+- **Tests:** 20 test files / 108 tests pass; typecheck and production build pass. Added coverage for live backup/verification/restore progress and updated the static UI assertions. Published as GitHub Release 1.3.12 on 2027-01-02; the 1.3.11 Release entry was removed while its Git tag was retained.
 
 ## 1.3.11 — 2027-01-02 (SnapVault Backup)
 
