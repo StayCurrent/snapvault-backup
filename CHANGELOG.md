@@ -1,11 +1,21 @@
 # Changelog
 
-## 1.3.10 — 2027-01-01 (SnapVault Backup；开发完成，待发布)
+## 1.3.11 — 2027-01-02 (SnapVault Backup；开发完成，待发布)
+
+- **Mobile interface refresh:** the page heading now carries the version and the always-visible `简体中文 / English` switch in one compact header. After a plan exists, the large full-width “New backup plan” call-to-action is no longer pinned at the top; the action moves below the plan cards, while an empty-state card still offers it prominently.
+- **Grouped, compact plan editor:** plan name, object-storage connection settings and backup/schedule/retention settings are separated into visual groups. The connection group is expanded for new plans and collapsed for existing plans; the backup group has a native heading and the action row is a sticky, compact footer. Native `Setting` rows remain in use for the connection toggle and all inputs.
+- **Confirmations everywhere they matter:** “Back up now”, “Restore into vault” (specific recovery point), expired-backup cleanup and plan deletion now open a confirmation modal. Restore confirmation names the exact recovery-point time, file count and size and states that files go into a new vault folder without overwriting existing notes.
+- **Recovery-point center:** the old “Verify” action is now “验证恢复点 / Verify recovery points”. It opens a modal that lists cloud recovery points (time, full/incremental mode, file count, size, readable folder when present, and last verification result), with per-point Verify and Restore actions. Recovery points can now be verified and restored individually through new controller methods.
+- **Dismissible error alerts and clearer labelling:** a failed backup is shown as a titled red alert with a close button; dismissing it hides that specific error while leaving the incomplete-backup safety warning. Starting a new backup attempt clears the previous error immediately. The error text now includes the failing HTTP method and underlying exception.
+- **Transient DNS/network retry:** the mobile transport retries DNS failures such as `UnknownHostException / Unable to resolve host / No address associated with hostname` with 800 ms, 2 s and 4 s backoff; read-only GET/HEAD requests also retry generic network failures. The screenshot's error was a DNS resolution failure for the correct OSS endpoint, not a credential or configuration error. A full-only plan now forces a full run when “Back up now” is pressed.
+- **Tests:** 20 test files / 107 tests pass; typecheck and production build pass. Added transport retry tests, recovery-point verification/restore coverage and static UI assertions. Not yet published; 1.3.10 remains the latest GitHub release.
+
+## 1.3.10 — 2027-01-01 (SnapVault Backup)
 
 - **Mobile backup HEAD workaround:** verification passed with GETs while the first backup failed with the generic OSS network error. Backup performs remote object existence/size checks with HEAD before uploading; mobile `requestUrl` bridges can mishandle HEAD's empty response body. Mobile OSS targets now use a one-byte ranged GET (`Range: bytes=0-0`) for `head()` metadata instead of HEAD, parsing size from `Content-Range` (or `Content-Length` when the server returns 200) and treating 404 as missing. Desktop keeps HEAD.
 - **Saved credentials on edit/test:** opening an existing plan no longer requires re-entering credentials just to test a target. If all credential inputs are left blank, “Test connection” uses the plan's saved SecretStorage credential; the fields show saved-status descriptions/placeholders, and partially filled credentials still require both ID and Secret. Secrets are still never echoed into the UI.
 - **Clearer errors:** transport exceptions now include the request method and the underlying error message (`无法连接阿里云 OSS（METHOD）... 错误：...`) so a future failure identifies the exact failing request instead of only saying “check network and Endpoint”. A failed backup's card error is labelled “上次备份错误” to distinguish it from a successful verification result.
-- **Tests:** added ranged-GET head coverage (verifies no HEAD requests are issued in mobile mode), saved-credential lookup coverage, and static assertions for the new mobile options and UI fallback. 20 test files / 103 tests pass; typecheck and production build pass. Not yet published; 1.3.9 remains the latest GitHub release.
+- **Tests:** added ranged-GET head coverage (verifies no HEAD requests are issued in mobile mode), saved-credential lookup coverage, and static assertions for the new mobile options and UI fallback. 20 test files / 103 tests pass; typecheck and production build pass. Published as GitHub Release 1.3.10 on 2027-01-01.
 
 ## 1.3.9 — 2027-01-01 (SnapVault Backup)
 

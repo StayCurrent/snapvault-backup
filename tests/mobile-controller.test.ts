@@ -36,7 +36,7 @@ function makeApp(adapter: FakeVaultAdapter): TestApp {
 function makePlugin(app: TestApp): Plugin {
   return {
     app,
-    manifest: { id: "snapvault-backup", version: "1.3.10" },
+    manifest: { id: "snapvault-backup", version: "1.3.11" },
   } as unknown as Plugin;
 }
 
@@ -118,6 +118,18 @@ describe("MobileBackupController", () => {
     expect(controller.state.runtime[plan.id]?.lastIncompleteAt).toBeUndefined();
     expect(controller.state.runtime[plan.id]?.lastReadableFolder).toContain("_全量");
 
+    const points = await controller.listRecoveryPoints(plan.id);
+    expect(points).toHaveLength(1);
+    expect(points[0]).toMatchObject({
+      id: first.manifest.id,
+      backupSetId: first.manifest.backupSetId,
+      mode: "full",
+      fileCount: 2,
+    });
+    const pointVerification = await controller.verifyRecoveryPoint(plan.id, points[0]!.id, points[0]!.backupSetId);
+    expect(pointVerification.ok).toBe(true);
+    expect(pointVerification.snapshotId).toBe(first.manifest.id);
+
     const verification = await controller.verifyLatest(plan.id);
     expect(verification.ok).toBe(true);
     expect(verification.checkedFiles).toBe(2);
@@ -134,6 +146,10 @@ describe("MobileBackupController", () => {
     expect(second.manifest.files.find((file) => file.path === "Note.md")?.hash).toBe(sha256Hex("second version"));
     expect(controller.state.runtime[plan.id]?.lastSuccessAt).toBe(second.manifest.createdAt);
     expect(controller.state.runtime[plan.id]?.lastSnapshotId).toBe(second.manifest.id);
+
+    const specificRestore = await controller.restoreRecoveryPoint(plan.id, first.manifest.id, first.manifest.backupSetId);
+    expect(specificRestore.snapshotId).toBe(first.manifest.id);
+    expect(adapter.fileText(`${specificRestore.destination}/Note.md`)).toBe("first version");
 
     const restored = await controller.restoreLatest(plan.id);
     expect(restored.restoredFiles).toBe(2);

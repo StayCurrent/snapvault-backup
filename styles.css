@@ -2380,3 +2380,447 @@
     justify-content: flex-start;
   }
 }
+
+/* Mobile experience refresh: calmer hierarchy, grouped configuration and
+   explicit confirmations while keeping all controls touch-friendly. */
+.snapvault-mobile-page {
+  gap: 12px;
+  padding-bottom: 18px;
+}
+
+.snapvault-mobile-heading.setting-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  border: none;
+  padding: 0;
+}
+
+.snapvault-mobile-heading .setting-item-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.snapvault-mobile-heading .setting-item-name {
+  font-size: 1.35rem;
+  line-height: 1.35;
+}
+
+.snapvault-mobile-heading .setting-item-control {
+  margin-left: auto;
+}
+
+.snapvault-mobile-lead {
+  margin-top: -4px;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.snapvault-mobile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.snapvault-mobile-section-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 2px 0;
+}
+
+.snapvault-mobile-section-title {
+  color: var(--text-normal);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.snapvault-mobile-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.snapvault-mobile-card {
+  gap: 9px;
+  padding: 14px;
+  border-radius: 16px;
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--background-modifier-box-shadow, #0f172a) 7%, transparent);
+}
+
+.snapvault-mobile-card-head .snapvault-mobile-badge {
+  flex-basis: 100%;
+  width: fit-content;
+}
+
+.snapvault-mobile-badge {
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 0.68rem;
+}
+
+.snapvault-mobile-meta {
+  gap: 3px;
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+
+.snapvault-mobile-muted {
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.snapvault-mobile-warning {
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.snapvault-mobile-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--sv-error) 28%, transparent);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--sv-error) 7%, transparent);
+  color: var(--sv-error);
+}
+
+.snapvault-mobile-alert-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.snapvault-mobile-alert-title {
+  margin-bottom: 2px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.snapvault-mobile-alert-text {
+  font-size: 0.82rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-alert-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.snapvault-mobile-alert-close:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.snapvault-mobile-alert-close svg {
+  width: 15px;
+  height: 15px;
+}
+
+.snapvault-mobile-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 1px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sv-border);
+}
+
+.snapvault-mobile-primary-actions,
+.snapvault-mobile-secondary-actions,
+.snapvault-mobile-manage-actions {
+  display: grid;
+  gap: 6px;
+}
+
+.snapvault-mobile-primary-actions {
+  grid-template-columns: 1fr;
+}
+
+.snapvault-mobile-secondary-actions,
+.snapvault-mobile-manage-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.snapvault-mobile-action {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.snapvault-mobile-manage-actions .snapvault-mobile-action {
+  min-height: 35px;
+  padding: 6px 9px;
+  font-size: 0.78rem;
+}
+
+.snapvault-mobile-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  border-radius: 16px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.snapvault-mobile-empty-title {
+  color: var(--text-normal);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.snapvault-mobile-empty-desc {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.snapvault-mobile-empty .snapvault-btn {
+  margin-top: 4px;
+}
+
+.snapvault-mobile-add-plan {
+  display: flex;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.snapvault-mobile-add-plan .snapvault-btn {
+  width: 100%;
+  min-height: 36px;
+  border-style: dashed;
+}
+
+.snapvault-mobile-editor {
+  max-width: 100%;
+  padding-bottom: 2px;
+}
+
+.snapvault-mobile-editor-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 9px;
+  padding: 7px 11px;
+  border: 1px solid var(--sv-border);
+  border-radius: 13px;
+  background: var(--background-primary);
+}
+
+.snapvault-mobile-editor-basic {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.snapvault-mobile-editor-group > .setting-item {
+  border-top: none;
+  padding: 7px 0;
+}
+
+.snapvault-mobile-editor .setting-item-name {
+  font-size: 0.88rem;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-editor .setting-item-description {
+  margin-top: 2px;
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+.snapvault-mobile-editor .setting-item-control input[type="text"],
+.snapvault-mobile-editor .setting-item-control input[type="number"],
+.snapvault-mobile-editor .setting-item-control select {
+  height: 32px;
+  font-size: 0.84rem;
+}
+
+.snapvault-mobile-group-heading.setting-item {
+  margin: 0;
+  padding: 0 0 2px;
+  border-top: none;
+}
+
+.snapvault-mobile-group-heading .setting-item-name {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.snapvault-mobile-connection-group {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.snapvault-mobile-connection-fields {
+  padding-top: 2px;
+  border-top: 1px solid var(--sv-border);
+}
+
+.snapvault-mobile-subheading {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--sv-border);
+  color: var(--text-faint);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.snapvault-mobile-editor-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 9px 0 6px;
+  border-top: 1px solid var(--sv-border);
+  background: var(--background-primary);
+}
+
+.snapvault-mobile-editor-actions .snapvault-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+}
+
+.snapvault-mobile-recovery-modal {
+  width: min(680px, 96vw);
+  max-width: 680px;
+}
+
+.snapvault-mobile-recovery-target {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-recovery-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 2px;
+}
+
+.snapvault-mobile-recovery-toolbar .snapvault-btn {
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+}
+
+.snapvault-mobile-recovery-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.snapvault-mobile-recovery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 11px;
+  border: 1px solid var(--sv-border);
+  border-radius: 12px;
+  background: var(--background-primary);
+}
+
+.snapvault-mobile-recovery-head {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+}
+
+.snapvault-mobile-recovery-title {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.snapvault-mobile-recovery-title strong {
+  color: var(--text-normal);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.snapvault-mobile-recovery-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.snapvault-mobile-recovery-meta {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-recovery-folder {
+  color: var(--text-faint);
+  font-size: 0.72rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.snapvault-mobile-recovery-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.snapvault-mobile-recovery-actions .snapvault-btn {
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 8px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 380px) {
+  .snapvault-mobile-secondary-actions,
+  .snapvault-mobile-manage-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .snapvault-mobile-editor-actions .snapvault-btn {
+    flex: 1 1 auto;
+  }
+}

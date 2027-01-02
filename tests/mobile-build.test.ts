@@ -94,35 +94,41 @@ describe("desktop/mobile single-file distribution", () => {
     expect(css).not.toContain(".snapvault-hero-lead.is-english");
   });
 
-  it("collapses only the OSS/S3 connection fields by default and places connection errors above the action row", async () => {
+  it("groups the mobile editor into connection and backup sections with default expansion for new plans", async () => {
     // Normalize checkout line endings so the source-order assertions work on Windows and Linux.
     const ui = (await fs.readFile(path.join(root, "src", "ui", "mobile-backup-ui.ts"), "utf8")).replace(/\r\n/g, "\n");
-    expect(ui).toContain('const connectionSetting = new Setting(contentEl).setName(tr("OSS / S3 连接参数", "OSS / S3 connection"));');
-    expect(ui).toContain('const connectionBody = contentEl.createDiv({ cls: "snapvault-mobile-connection-fields" });');
-    expect(ui).toContain("connectionBody.hidden = true;");
-    expect(ui).toContain("connectionSetting.addButton((button) => {");
-    expect(ui).toContain('button.buttonEl.setAttribute("aria-expanded", "false")');
-    expect(ui).toContain('button.buttonEl.setAttribute("aria-controls", connectionBody.id)');
-    expect(ui).toContain("let connectionExpanded = false");
+    expect(ui).toContain('const connectionSetting = new Setting(connectionSection).setName(tr("OSS / S3 连接参数", "OSS / S3 connection"));');
+    expect(ui).toContain('const connectionBody = connectionSection.createDiv({ cls: "snapvault-mobile-connection-fields" });');
+    expect(ui).toContain("let connectionExpanded = !this.existing;");
     expect(ui).toContain("connectionBody.hidden = !connectionExpanded;");
+    expect(ui).toContain("connectionSetting.addButton((button) => {");
+    expect(ui).toContain('button.buttonEl.setAttribute("aria-expanded", String(connectionExpanded))');
+    expect(ui).toContain('button.buttonEl.setAttribute("aria-controls", connectionBody.id)');
     expect(ui).toContain('button.setButtonText(connectionExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"));');
-    expect(ui).toContain('languageSetting.controlEl.createDiv({ cls: "snapvault-mobile-language-switch" })');
+    expect(ui).toContain('const languageSwitch = heading.controlEl.createDiv({ cls: "snapvault-mobile-language-switch" });');
     expect(ui).toContain('"aria-pressed": String(active)');
     expect(ui).toContain("if (this.controller.language === option.value) return;");
     expect(ui).toContain("this.controller.savedCredential(this.existing.id)");
     expect(ui).toContain("const testCredential = typed ?? (this.existing ? this.controller.savedCredential(this.existing.id) : null);");
-    // The native settings row must follow the plan-name field; its fields stay in a hidden container until expanded.
-    expect(ui.indexOf('textSetting(contentEl, tr("计划名称", "Plan name")')).toBeLessThan(ui.indexOf("const connectionSetting = new Setting(contentEl)"));
+    // The native settings row follows the plan-name group; new plans open it, existing plans collapse it.
+    expect(ui.indexOf('textSetting(basicGroup, tr("计划名称", "Plan name")')).toBeLessThan(ui.indexOf("const connectionSetting = new Setting(connectionSection)"));
     expect(ui).toMatch(/new Setting\(connectionBody\)\.setName\(tr\("目标类型", "Target type"\)\)/);
     expect(ui).toContain('connectionText("Bucket"');
     expect(ui).toMatch(/connectionText\(\s*"AccessKey ID"/);
-    // Backup content, schedule and retention settings remain outside the collapsible connection group.
-    expect(ui).toContain('new Setting(contentEl).setName(tr("备份内容", "Backup scope"))');
-    expect(ui).toContain('new Setting(contentEl).setName(tr("备份策略", "Backup strategy"))');
+    // Backup content, schedule and retention settings live in their own group.
+    expect(ui).toContain('new Setting(backupGroup).setName(tr("备份内容", "Backup scope"))');
+    expect(ui).toContain('new Setting(backupGroup).setName(tr("备份策略", "Backup strategy"))');
+    expect(ui).toContain('new Setting(backupGroup).setName(tr("备份与调度", "Backup & schedule")).setHeading()');
+    expect(ui).toContain('numberSetting(backupGroup, tr("回收宽限天数"');
+    expect(ui).toContain('new ConfirmModal(this.app');
+    expect(ui).toContain('new MobileRecoveryPointsModal(this.app, this.controller, plan, intent).open();');
+    expect(ui).toContain('tr("验证恢复点", "Verify recovery points")');
+    expect(ui).toContain("this.controller.dismissError(plan.id, errorKey)");
+    expect(ui).toContain('const addWrap = planSection.createDiv({ cls: "snapvault-mobile-add-plan" });');
 
     const errorPosition = ui.indexOf('const errorEl = contentEl.createEl("p", { cls: "snapvault-mobile-error" })');
-    const gracePosition = ui.indexOf('numberSetting(tr("回收宽限天数"');
-    const actionPosition = ui.indexOf('new Setting(contentEl)\n      .addButton', errorPosition);
+    const gracePosition = ui.indexOf('numberSetting(backupGroup, tr("回收宽限天数"');
+    const actionPosition = ui.indexOf('const footer = contentEl.createDiv({ cls: "snapvault-mobile-editor-actions" })', errorPosition);
     expect(errorPosition).toBeGreaterThan(gracePosition);
     expect(actionPosition).toBeGreaterThan(errorPosition);
 
@@ -138,5 +144,25 @@ describe("desktop/mobile single-file distribution", () => {
     expect(desktopUi).toContain('this.ossGroup.toggleClass("is-collapsed", !oss || !this.ossExpanded);');
     expect(desktopUi).toContain('this.ossConnectionButton.setButtonText(oss && this.ossExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"));');
     expect(desktopUi).toContain('this.ossConnectionButton.buttonEl.setAttribute("aria-expanded", String(oss && this.ossExpanded));');
+  });
+
+  it("lists recovery points, requires restore confirmation and styles dismissible mobile alerts", async () => {
+    const modal = await fs.readFile(path.join(root, "src", "ui", "mobile-recovery-modal.ts"), "utf8");
+    expect(modal).toContain("this.controller.listRecoveryPoints(this.plan.id)");
+    expect(modal).toContain("this.controller.verifyRecoveryPoint(this.plan.id, point.id, point.backupSetId)");
+    expect(modal).toContain("this.controller.restoreRecoveryPoint(this.plan.id, point.id, point.backupSetId)");
+    expect(modal).toContain('title: tr("确认恢复", "Confirm restore")');
+    expect(modal).toContain('confirmLabel: tr("开始恢复", "Start restore")');
+    const css = await fs.readFile(path.join(root, "styles.css"), "utf8");
+    for (const cls of [
+      ".snapvault-mobile-section-head",
+      ".snapvault-mobile-card-actions",
+      ".snapvault-mobile-alert-close",
+      ".snapvault-mobile-editor-group",
+      ".snapvault-mobile-editor-actions",
+      ".snapvault-mobile-recovery-card",
+    ]) {
+      expect(css).toContain(cls);
+    }
   });
 });

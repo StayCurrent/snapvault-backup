@@ -22,6 +22,17 @@ function isSignatureMismatch(response: RequestUrlResponse): boolean {
   }
 }
 
+function isRetryableNetworkError(error: unknown, method: string): boolean {
+  const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  if (/UnknownHostException|Unable to resolve host|No address associated with hostname|ENOTFOUND|EAI_AGAIN|ERR_NAME_NOT_RESOLVED|Name or service not known/i.test(message)) {
+    return true;
+  }
+  return method.toUpperCase() === "GET" || method.toUpperCase() === "HEAD";
+}
+
+const wait = (milliseconds: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
 /**
  * Uses Obsidian's requestUrl so requests follow the host application's networking
  * behavior rather than relying on renderer CORS. Works on desktop and mobile.
@@ -37,33 +48,45 @@ function isSignatureMismatch(response: RequestUrlResponse): boolean {
 export class ObsidianHttpTransport implements HttpTransport {
   private contentTypeAsParameter = false;
 
-  async send(request: HttpRequest): Promise<HttpResponse> {
-    try {
-      const contentType = findContentType(request.headers);
-      const parameterMode = this.contentTypeAsParameter && Boolean(request.body && contentType);
-      const first = await requestUrl(this.toParams(request, parameterMode ? contentType : undefined));
-      if (!request.body || !contentType) return this.toResponse(first);
+  constructor(private readonly retryDelaysMs: number[] = [800, 2000, 4000]) {}
 
-      if (parameterMode && isSignatureMismatch(first)) {
-        const fallback = await requestUrl(this.toParams(request, undefined));
-        if (!isSignatureMismatch(fallback)) this.contentTypeAsParameter = false;
-        return this.toResponse(fallback);
+  async send(request: HttpRequest): Promise<HttpResponse> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= this.retryDelaysMs.length; attempt += 1) {
+      try {
+        return await this.sendOnce(request);
+      } catch (error) {
+        if (error instanceof SnapVaultError) throw error;
+        lastError = error;
+        if (attempt >= this.retryDelaysMs.length || !isRetryableNetworkError(error, request.method)) break;
+        await wait(this.retryDelaysMs[attempt] ?? 0);
       }
-      if (!parameterMode && isSignatureMismatch(first)) {
-        const fallback = await requestUrl(this.toParams(request, contentType));
-        if (!isSignatureMismatch(fallback)) this.contentTypeAsParameter = true;
-        return this.toResponse(fallback);
-      }
-      return this.toResponse(first);
-    } catch (error) {
-      if (error instanceof SnapVaultError) throw error;
-      const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-      throw new SnapVaultError(
-        "OSS_NETWORK",
-        `无法连接阿里云 OSS（${request.method}）。请检查网络和 Endpoint。${detail ? ` 错误：${detail.slice(0, 300)}` : ""}`,
-        { cause: error },
-      );
     }
+    const detail = lastError instanceof Error ? `${lastError.name}: ${lastError.message}` : String(lastError);
+    throw new SnapVaultError(
+      "OSS_NETWORK",
+      `无法连接阿里云 OSS（${request.method}）。请检查网络和 Endpoint。${detail ? ` 错误：${detail.slice(0, 300)}` : ""}`,
+      { cause: lastError },
+    );
+  }
+
+  private async sendOnce(request: HttpRequest): Promise<HttpResponse> {
+    const contentType = findContentType(request.headers);
+    const parameterMode = this.contentTypeAsParameter && Boolean(request.body && contentType);
+    const first = await requestUrl(this.toParams(request, parameterMode ? contentType : undefined));
+    if (!request.body || !contentType) return this.toResponse(first);
+
+    if (parameterMode && isSignatureMismatch(first)) {
+      const fallback = await requestUrl(this.toParams(request, undefined));
+      if (!isSignatureMismatch(fallback)) this.contentTypeAsParameter = false;
+      return this.toResponse(fallback);
+    }
+    if (!parameterMode && isSignatureMismatch(first)) {
+      const fallback = await requestUrl(this.toParams(request, contentType));
+      if (!isSignatureMismatch(fallback)) this.contentTypeAsParameter = true;
+      return this.toResponse(fallback);
+    }
+    return this.toResponse(first);
   }
 
   private toParams(request: HttpRequest, contentTypeParameter?: { name: string; value: string }): RequestUrlParam {

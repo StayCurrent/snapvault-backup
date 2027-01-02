@@ -35,6 +35,16 @@ export interface MobileActiveOperation {
   startedAt: number;
 }
 
+export interface MobileRecoveryPoint {
+  id: string;
+  createdAt: string;
+  mode: BackupMode;
+  fileCount: number;
+  totalBytes: number;
+  backupSetId: string;
+  backupFolderName?: string;
+}
+
 function restoreFolderName(now: Date, snapshotId: string): string {
   const pad = (value: number, length = 2): string => String(value).padStart(length, "0");
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
@@ -53,6 +63,7 @@ export class MobileBackupController {
   private backupState: MobileBackupState;
   private busyPlanId: string | null = null;
   private operation: MobileActiveOperation | null = null;
+  private readonly dismissedErrorKeys = new Map<string, string>();
   activeTask: MobileActiveOperation | null = null;
   onChanged: (() => void) | undefined;
   startupRecoveredCount = 0;
@@ -194,6 +205,14 @@ export class MobileBackupController {
     return this.secrets.getOssCredential(planId);
   }
 
+  dismissError(planId: string, errorKey: string): void {
+    this.dismissedErrorKeys.set(planId, errorKey);
+  }
+
+  isErrorDismissed(planId: string, errorKey: string): boolean {
+    return this.dismissedErrorKeys.get(planId) === errorKey;
+  }
+
   async savePlan(planInput: BackupPlan, credentialInput?: OssCredential | null): Promise<BackupPlan> {
     this.ensureIdle();
     const now = new Date();
@@ -287,6 +306,9 @@ export class MobileBackupController {
     runtime.lastAttemptAt = startedIso;
     runtime.lastAttemptMode = requestedMode;
     runtime.activeBackup = { mode: requestedMode, startedAt: startedIso, trigger };
+    delete runtime.lastError;
+    delete runtime.lastErrorCode;
+    delete runtime.nextRetryAt;
     this.saveState();
     this.notify();
     let lastPhase = "preparing";
@@ -432,6 +454,74 @@ export class MobileBackupController {
     }
   }
 
+  async listRecoveryPoints(planId: string): Promise<MobileRecoveryPoint[]> {
+    const plan = this.plan(planId);
+    const credential = this.credentialForPlan(planId);
+    const target = this.targetForPlan(plan, credential);
+    const ownSetId = ensureMobileRuntime(this.backupState, planId).backupSetId;
+    const load = async (backupSetId: string): Promise<MobileRecoveryPoint[]> => {
+      const repository = new BackupRepository(target, backupSetId);
+      const snapshots = await repository.getAllSnapshots();
+      return snapshots.map((snapshot) => ({
+        id: snapshot.id,
+        createdAt: snapshot.createdAt,
+        mode: snapshot.mode,
+        fileCount: snapshot.files.length,
+        totalBytes: snapshot.totalBytes,
+        backupSetId,
+        ...(snapshot.backupFolderName ? { backupFolderName: snapshot.backupFolderName } : {}),
+      }));
+    };
+    let points = await load(ownSetId);
+    if (points.length === 0) {
+      const discovered = await discoverBackupSets(target);
+      for (const set of discovered.sets) {
+        if (set.marker.backupSetId === ownSetId) continue;
+        try {
+          points = points.concat(await load(set.marker.backupSetId));
+        } catch {
+          // Keep showing other readable backup sets.
+        }
+      }
+    }
+    return points.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  }
+
+  async verifyRecoveryPoint(planId: string, snapshotId: string, backupSetId: string): Promise<VerificationResult> {
+    this.ensureIdle();
+    const plan = this.plan(planId);
+    const credential = this.credentialForPlan(planId);
+    const runtime = ensureMobileRuntime(this.backupState, planId);
+    this.busyPlanId = planId;
+    this.operation = { kind: "verify", planId, planName: plan.name, phase: "verifying", startedAt: Date.now() };
+    this.activeTask = this.operation;
+    this.notify();
+    try {
+      const repository = new BackupRepository(this.targetForPlan(plan, credential), backupSetId);
+      const snapshot = await repository.getSnapshot(snapshotId);
+      const result = await verifySnapshotDeep(repository, snapshot);
+      runtime.lastVerifiedAt = new Date().toISOString();
+      runtime.lastVerifiedSnapshotId = snapshot.id;
+      runtime.lastVerifyOk = result.ok;
+      runtime.lastVerifySummary = result.ok
+        ? tr(`验证通过：${result.checkedFiles} 个文件`, `Verified: ${result.checkedFiles} files`)
+        : tr(`发现问题：缺失 ${result.missingObjects.length}，损坏 ${result.corruptObjects.length}`, `Issues: missing ${result.missingObjects.length}, corrupt ${result.corruptObjects.length}`);
+      this.saveState();
+      return result;
+    } catch (error) {
+      runtime.lastVerifiedAt = new Date().toISOString();
+      runtime.lastVerifyOk = false;
+      runtime.lastVerifySummary = this.explain(error);
+      this.saveState();
+      throw error;
+    } finally {
+      this.busyPlanId = null;
+      this.operation = null;
+      this.activeTask = null;
+      this.notify();
+    }
+  }
+
   async cleanupPlan(planId: string): Promise<void> {
     this.ensureIdle();
     const plan = this.plan(planId);
@@ -483,6 +573,34 @@ export class MobileBackupController {
         }
       }
       return await restoreSnapshotToVault(found.repository, latest, adapter, targetPath);
+    } finally {
+      this.busyPlanId = null;
+      this.operation = null;
+      this.activeTask = null;
+      this.notify();
+    }
+  }
+
+  async restoreRecoveryPoint(planId: string, snapshotId: string, backupSetId: string, destination?: string): Promise<RestoreResult> {
+    this.ensureIdle();
+    const plan = this.plan(planId);
+    const credential = this.credentialForPlan(planId);
+    this.busyPlanId = planId;
+    this.operation = { kind: "restore", planId, planName: plan.name, phase: "restoring", startedAt: Date.now() };
+    this.activeTask = this.operation;
+    this.notify();
+    try {
+      const repository = new BackupRepository(this.targetForPlan(plan, credential), backupSetId);
+      const snapshot = await repository.getSnapshot(snapshotId);
+      const adapter = this.app.vault.adapter;
+      const defaultName = restoreFolderName(new Date(), snapshot.id);
+      let targetPath = destination?.trim() || defaultName;
+      if (!destination) {
+        for (let suffix = 2; suffix < 100 && await adapter.exists(targetPath); suffix += 1) {
+          targetPath = `${defaultName}-${suffix}`;
+        }
+      }
+      return await restoreSnapshotToVault(repository, snapshot, adapter, targetPath);
     } finally {
       this.busyPlanId = null;
       this.operation = null;

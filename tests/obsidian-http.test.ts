@@ -9,7 +9,7 @@ interface FakeResponse {
 const { state } = vi.hoisted(() => ({
   state: {
     calls: [] as Array<Record<string, unknown>>,
-    responses: [] as FakeResponse[],
+    responses: [] as Array<FakeResponse | Error>,
   },
 }));
 
@@ -23,7 +23,9 @@ function response(status: number, text = ""): FakeResponse {
 vi.mock("obsidian", () => ({
   requestUrl: vi.fn(async (param: Record<string, unknown>) => {
     state.calls.push(param);
-    return state.responses.shift() ?? response(200);
+    const next = state.responses.shift();
+    if (next instanceof Error) throw next;
+    return next ?? response(200);
   }),
 }));
 
@@ -107,6 +109,37 @@ describe("ObsidianHttpTransport", () => {
     state.responses.push(response(403, "<Error><Code>AccessDenied</Code></Error>"));
     const result = await transport.send(putRequest);
     expect(result.status).toBe(403);
+    expect(state.calls).toHaveLength(1);
+  });
+
+  it("retries DNS resolution failures on PUT", async () => {
+    const transport = new ObsidianHttpTransport([0, 0]);
+    state.responses.push(
+      new Error('Request Failed. UnknownHostException Unable to resolve host "example-bucket.oss-cn-guangzhou.aliyuncs.com": No address associated with hostname'),
+      response(200),
+    );
+    const result = await transport.send(putRequest);
+    expect(result.status).toBe(200);
+    expect(state.calls).toHaveLength(2);
+  });
+
+  it("reports the underlying error after retries are exhausted", async () => {
+    const transport = new ObsidianHttpTransport([0]);
+    state.responses.push(
+      new Error("Request Failed. UnknownHostException Unable to resolve host"),
+      new Error("Request Failed. UnknownHostException Unable to resolve host"),
+    );
+    await expect(transport.send(putRequest)).rejects.toMatchObject({
+      code: "OSS_NETWORK",
+      message: expect.stringContaining("UnknownHostException"),
+    });
+    expect(state.calls).toHaveLength(2);
+  });
+
+  it("does not retry a generic network failure for PUT", async () => {
+    const transport = new ObsidianHttpTransport([0, 0]);
+    state.responses.push(new Error("Request Failed. Example non-DNS failure"));
+    await expect(transport.send(putRequest)).rejects.toMatchObject({ code: "OSS_NETWORK" });
     expect(state.calls).toHaveLength(1);
   });
 });

@@ -1,0 +1,196 @@
+import { App, Modal, Notice } from "obsidian";
+import { describeError } from "../core/errors";
+import type { BackupPlan } from "../core/types";
+import { localizeText, tr } from "../i18n";
+import { ConfirmModal } from "./confirm-modal";
+import { formatBytes, formatDateTime, targetLabel } from "./format";
+import type { MobileBackupController, MobileRecoveryPoint } from "./mobile-backup-controller";
+
+export type MobileRecoveryIntent = "verify" | "restore";
+
+/**
+ * Lists every recovery point the plan can currently read and provides the
+ * per-point actions. Verification is read-only; restore always asks for a
+ * second confirmation naming the exact point.
+ */
+export class MobileRecoveryPointsModal extends Modal {
+  private points: MobileRecoveryPoint[] = [];
+  private listEl!: HTMLElement;
+  private statusEl!: HTMLElement;
+  private refreshButton!: HTMLButtonElement;
+  private loadBusy = false;
+  private actionBusy = false;
+
+  constructor(
+    app: App,
+    private readonly controller: MobileBackupController,
+    private readonly plan: BackupPlan,
+    private readonly intent: MobileRecoveryIntent,
+  ) {
+    super(app);
+  }
+
+  onOpen(): void {
+    this.modalEl.addClass("snapvault-mobile-recovery-modal");
+    this.titleEl.setText(
+      this.intent === "restore"
+        ? tr("从恢复点恢复", "Restore from recovery point")
+        : tr("验证恢复点", "Verify recovery points"),
+    );
+    const { contentEl } = this;
+    contentEl.empty();
+    contentEl.createEl("p", {
+      cls: "snapvault-modal-intro",
+      text: tr(
+        "恢复点保存在云端。验证只会下载回读校验，不会修改知识库；恢复会先确认，并写入知识库中的新文件夹。",
+        "Recovery points live in cloud storage. Verification only downloads and checks data without changing the vault; restore asks for confirmation and writes to a new folder in the vault.",
+      ),
+    });
+    contentEl.createDiv({ cls: "snapvault-mobile-recovery-target", text: targetLabel(this.plan.target) });
+
+    const toolbar = contentEl.createDiv({ cls: "snapvault-mobile-recovery-toolbar" });
+    this.refreshButton = toolbar.createEl("button", { cls: "snapvault-btn is-secondary", text: tr("刷新", "Refresh") });
+    this.refreshButton.addEventListener("click", () => void this.load());
+    this.statusEl = contentEl.createDiv({ cls: "snapvault-modal-status" });
+    this.listEl = contentEl.createDiv({ cls: "snapvault-mobile-recovery-list" });
+
+    const footer = contentEl.createDiv({ cls: "snapvault-modal-buttons" });
+    const close = footer.createEl("button", { cls: "snapvault-btn is-ghost", text: tr("关闭", "Close") });
+    close.addEventListener("click", () => this.close());
+    void this.load();
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+
+  private setStatus(text: string, tone: "info" | "ok" | "error"): void {
+    this.statusEl.setText(localizeText(text));
+    this.statusEl.removeClass("is-ok", "is-error", "is-info");
+    this.statusEl.addClass(tone === "ok" ? "is-ok" : tone === "error" ? "is-error" : "is-info");
+  }
+
+  private async load(): Promise<void> {
+    if (this.loadBusy) return;
+    this.loadBusy = true;
+    this.refreshButton.disabled = true;
+    this.actionBusy = false;
+    this.setStatus(tr("正在读取恢复点…", "Loading recovery points…"), "info");
+    this.listEl.empty();
+    try {
+      this.points = await this.controller.listRecoveryPoints(this.plan.id);
+      this.renderPoints();
+      if (this.points.length === 0) {
+        this.setStatus(tr("还没有可用的恢复点。先完成一次备份。", "There are no recovery points yet. Complete a backup first."), "info");
+      } else {
+        this.setStatus(tr(`共 ${this.points.length} 个恢复点。`, `${this.points.length} recovery point(s).`), "info");
+      }
+    } catch (error) {
+      this.points = [];
+      this.listEl.empty();
+      this.setStatus(localizeText(describeError(error)), "error");
+    } finally {
+      this.loadBusy = false;
+      this.refreshButton.disabled = false;
+    }
+  }
+
+  private renderPoints(): void {
+    this.listEl.empty();
+    const runtime = this.controller.state.runtime[this.plan.id];
+    for (const point of this.points) {
+      const card = this.listEl.createDiv({ cls: "snapvault-mobile-recovery-card" });
+      const head = card.createDiv({ cls: "snapvault-mobile-recovery-head" });
+      const title = head.createDiv({ cls: "snapvault-mobile-recovery-title" });
+      title.createEl("strong", { text: formatDateTime(point.createdAt) });
+      const badges = head.createDiv({ cls: "snapvault-mobile-recovery-badges" });
+      badges.createSpan({
+        cls: `snapvault-mobile-badge${point.mode === "full" ? " is-active" : ""}`,
+        text: point.mode === "full" ? tr("全量", "Full") : tr("增量", "Incremental"),
+      });
+      if (runtime?.lastVerifiedSnapshotId === point.id) {
+        badges.createSpan({
+          cls: `snapvault-mobile-badge ${runtime.lastVerifyOk ? "is-ok" : "is-warning"}`,
+          text: runtime.lastVerifyOk ? tr("验证通过", "Verified") : tr("验证未通过", "Verification failed"),
+        });
+      }
+      card.createDiv({
+        cls: "snapvault-mobile-recovery-meta",
+        text: tr(
+          `${point.fileCount} 个文件 · ${formatBytes(point.totalBytes)} · ${point.id.slice(0, 8)}…`,
+          `${point.fileCount} files · ${formatBytes(point.totalBytes)} · ${point.id.slice(0, 8)}…`,
+        ),
+      });
+      if (point.backupFolderName) {
+        card.createDiv({
+          cls: "snapvault-mobile-recovery-folder",
+          text: tr(`可读备份文件夹：${point.backupFolderName}`, `Readable backup folder: ${point.backupFolderName}`),
+        });
+      }
+
+      const actions = card.createDiv({ cls: "snapvault-mobile-recovery-actions" });
+      const verify = actions.createEl("button", {
+        cls: `snapvault-btn ${this.intent === "verify" ? "is-primary" : "is-secondary"}`,
+        text: tr("验证", "Verify"),
+      });
+      verify.disabled = this.actionBusy;
+      verify.addEventListener("click", () => void this.verify(point));
+      const restore = actions.createEl("button", {
+        cls: `snapvault-btn ${this.intent === "restore" ? "is-primary" : "is-secondary"}`,
+        text: tr("恢复…", "Restore…"),
+      });
+      restore.disabled = this.actionBusy;
+      restore.addEventListener("click", () => this.confirmRestore(point));
+    }
+  }
+
+  private async verify(point: MobileRecoveryPoint): Promise<void> {
+    if (this.actionBusy) return;
+    this.actionBusy = true;
+    this.renderPoints();
+    this.setStatus(tr(`正在验证 ${formatDateTime(point.createdAt)} 的恢复点…`, `Verifying the recovery point from ${formatDateTime(point.createdAt)}…`), "info");
+    try {
+      const result = await this.controller.verifyRecoveryPoint(this.plan.id, point.id, point.backupSetId);
+      this.setStatus(
+        result.ok
+          ? tr(`验证通过：检查 ${result.checkedFiles} 个文件。`, `Verified: ${result.checkedFiles} file(s) checked.`)
+          : tr(
+              `验证发现问题：缺失 ${result.missingObjects.length}，损坏 ${result.corruptObjects.length}。`,
+              `Verification found issues: missing ${result.missingObjects.length}, corrupt ${result.corruptObjects.length}.`,
+            ),
+        result.ok ? "ok" : "error",
+      );
+    } catch (error) {
+      this.setStatus(localizeText(describeError(error)), "error");
+    } finally {
+      this.actionBusy = false;
+      this.renderPoints();
+    }
+  }
+
+  private confirmRestore(point: MobileRecoveryPoint): void {
+    if (this.actionBusy) return;
+    const message = tr(
+      `将从恢复点 ${formatDateTime(point.createdAt)} 恢复 ${point.fileCount} 个文件（${formatBytes(point.totalBytes)}）。\n\n恢复会先下载并校验到临时目录，全部通过后才写入当前知识库内的新文件夹；现有笔记不会被覆盖或修改。过程中请保持 Obsidian 打开。\n\n确认要恢复这个恢复点吗？`,
+      `Restore ${point.fileCount} file(s) (${formatBytes(point.totalBytes)}) from the recovery point at ${formatDateTime(point.createdAt)}.\n\nFiles are downloaded and verified in a staging area first, then written to a new folder inside this vault. Existing notes are not overwritten or modified. Keep Obsidian open during the restore.\n\nRestore this recovery point?`,
+    );
+    new ConfirmModal(this.app, {
+      title: tr("确认恢复", "Confirm restore"),
+      message,
+      confirmLabel: tr("开始恢复", "Start restore"),
+      onConfirm: () => {
+        this.close();
+        void this.restore(point);
+      },
+    }).open();
+  }
+
+  private async restore(point: MobileRecoveryPoint): Promise<void> {
+    try {
+      const result = await this.controller.restoreRecoveryPoint(this.plan.id, point.id, point.backupSetId);
+      new Notice(tr(`已恢复到当前知识库的新文件夹：${result.destination}`, `Restored into a new folder in this vault: ${result.destination}`), 10000);
+    } catch (error) {
+      new Notice(`SnapVault Backup：${localizeText(describeError(error))}`, 10000);
+    }
+  }
+}
