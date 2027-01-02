@@ -221,6 +221,11 @@ export interface BackupProgress {
   uploadedBytes?: number;
   /** Number of vault files whose content was reused instead of uploaded this run. */
   reusedObjects?: number;
+  /** File-level changes recorded by the snapshot being committed. */
+  addedFiles?: number;
+  modifiedFiles?: number;
+  deletedFiles?: number;
+  unchangedFiles?: number;
 }
 
 export interface BackupRunResult {

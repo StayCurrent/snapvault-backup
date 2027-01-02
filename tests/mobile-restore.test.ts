@@ -10,6 +10,13 @@ import { FakeVaultAdapter } from "./mobile-helpers";
 const SET_ID = "vs-0123456789abcdef01234567";
 const SNAPSHOT_DATE = new Date("2026-12-30T08:00:00.000Z");
 
+function conflictStamp(date: Date): string {
+  const pad = (value: number, length = 2): string => String(value).padStart(length, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+
+const STAMP = conflictStamp(SNAPSHOT_DATE);
+
 function buildManifest(contents: Record<string, string>): { manifest: SnapshotManifest; objects: Map<string, Uint8Array> } {
   const objects = new Map<string, Uint8Array>();
   const files: SnapshotFileEntry[] = [];
@@ -59,47 +66,125 @@ function fakeRepository(setId: string, objects: Map<string, Uint8Array>, failHas
 }
 
 describe("restoreSnapshotToVault", () => {
-  it("writes a verified recovery point into a brand-new visible vault folder", async () => {
+  it("merges a verified recovery point into the current vault at its original paths", async () => {
     const adapter = new FakeVaultAdapter();
     adapter.writeFile("Keep.md", "untouched");
     const { manifest, objects } = buildManifest({ "Note.md": "hello", "folder/A.md": "A" });
-    const result = await restoreSnapshotToVault(fakeRepository(SET_ID, objects), manifest, adapter, "Recovered");
+    const result = await restoreSnapshotToVault(fakeRepository(SET_ID, objects), manifest, adapter);
     expect(result).toMatchObject({
       snapshotId: manifest.id,
-      destination: "Recovered",
       restoredFiles: 2,
       restoredDirectories: 1,
       skippedFiles: 0,
+      overwrittenFiles: 0,
     });
     expect(result.restoredBytes).toBe(6);
-    expect(adapter.fileText("Recovered/Note.md")).toBe("hello");
-    expect(adapter.fileText("Recovered/folder/A.md")).toBe("A");
+    expect(result.conflictFiles).toEqual([]);
+    expect(adapter.fileText("Note.md")).toBe("hello");
+    expect(adapter.fileText("folder/A.md")).toBe("A");
     expect(adapter.fileText("Keep.md")).toBe("untouched");
     expect(adapter.filePaths().some((path) => path.startsWith(".snapvault-restore-"))).toBe(false);
-    expect(adapter.filePaths().some((path) => path.startsWith("Recovered/") && path.includes(".."))).toBe(false);
+    expect(adapter.filePaths().some((path) => path.startsWith("SnapVault Restored/"))).toBe(false);
   });
 
-  it("refuses to overwrite an existing folder and never downloads into it", async () => {
+  it("keeps both differing files and skips identical files by default", async () => {
     const adapter = new FakeVaultAdapter();
-    adapter.writeFile("Existing/Note.md", "old");
-    const { manifest, objects } = buildManifest({ "Note.md": "new" });
-    await expect(restoreSnapshotToVault(fakeRepository(SET_ID, objects), manifest, adapter, "Existing")).rejects.toMatchObject({
-      code: "BAD_DESTINATION",
+    adapter.writeFile("Note.md", "current version");
+    adapter.writeFile("Same.md", "same content");
+    const { manifest, objects } = buildManifest({
+      "Note.md": "backup version",
+      "Same.md": "same content",
     });
-    expect(adapter.fileText("Existing/Note.md")).toBe("old");
-    expect(adapter.filePaths()).toEqual(["Existing/Note.md"]);
+    const result = await restoreSnapshotToVault(fakeRepository(SET_ID, objects), manifest, adapter);
+    expect(result.restoredFiles).toBe(1);
+    expect(result.skippedFiles).toBe(1);
+    expect(result.overwrittenFiles).toBe(0);
+    expect(result.conflictFiles).toEqual([`Note (恢复冲突 ${STAMP}).md`]);
+    expect(adapter.fileText("Note.md")).toBe("current version");
+    expect(adapter.fileText(`Note (恢复冲突 ${STAMP}).md`)).toBe("backup version");
+    expect(adapter.fileText("Same.md")).toBe("same content");
   });
 
-  it("refuses hidden destinations and mismatched backup sets", async () => {
+  it("numbers a second conflict copy instead of overwriting it", async () => {
+    const adapter = new FakeVaultAdapter();
+    adapter.writeFile("Note.md", "current");
+    adapter.writeFile(`Note (恢复冲突 ${STAMP}).md`, "older conflict");
+    const { manifest, objects } = buildManifest({ "Note.md": "from backup" });
+    const result = await restoreSnapshotToVault(fakeRepository(SET_ID, objects), manifest, adapter);
+    expect(result.conflictFiles).toEqual([`Note (恢复冲突 ${STAMP} 2).md`]);
+    expect(adapter.fileText(`Note (恢复冲突 ${STAMP}).md`)).toBe("older conflict");
+    expect(adapter.fileText(`Note (恢复冲突 ${STAMP} 2).md`)).toBe("from backup");
+  });
+
+  it("overwrites differing files only when explicitly requested and still skips identical files", async () => {
+    const adapter = new FakeVaultAdapter();
+    adapter.writeFile("Note.md", "current version");
+    adapter.writeFile("Same.md", "same content");
+    const { manifest, objects } = buildManifest({
+      "Note.md": "backup version",
+      "Same.md": "same content",
+    });
+    const result = await restoreSnapshotToVault(
+      fakeRepository(SET_ID, objects),
+      manifest,
+      adapter,
+      { conflictMode: "overwrite" },
+    );
+    expect(result.restoredFiles).toBe(1);
+    expect(result.skippedFiles).toBe(1);
+    expect(result.overwrittenFiles).toBe(1);
+    expect(result.conflictFiles).toEqual([]);
+    expect(adapter.fileText("Note.md")).toBe("backup version");
+    expect(adapter.fileText("Same.md")).toBe("same content");
+    expect(adapter.filePaths().some((path) => path.includes("恢复冲突"))).toBe(false);
+  });
+
+  it("restores a deleted file at its original path without deleting extra current files", async () => {
+    const adapter = new FakeVaultAdapter();
+    adapter.writeFile("OnlyInVault.md", "local");
+    const { manifest, objects } = buildManifest({ "Deleted.md": "restored" });
+    const result = await restoreSnapshotToVault(fakeRepository(SET_ID, objects), manifest, adapter);
+    expect(result.restoredFiles).toBe(1);
+    expect(adapter.fileText("Deleted.md")).toBe("restored");
+    expect(adapter.fileText("OnlyInVault.md")).toBe("local");
+  });
+
+  it("moves a restored directory beside an existing file and preserves both", async () => {
+    const adapter = new FakeVaultAdapter();
+    adapter.writeFile("Projects", "this is a file");
+    const { manifest, objects } = buildManifest({ "Projects/Note.md": "project note" });
+    const result = await restoreSnapshotToVault(fakeRepository(SET_ID, objects), manifest, adapter);
+    const conflictDirectory = result.conflictDirectories[0];
+    expect(conflictDirectory).toBe(`Projects (恢复冲突 ${STAMP})`);
+    expect(result.conflictFiles).toEqual([]);
+    expect(result.restoredFiles).toBe(1);
+    expect(adapter.fileText("Projects")).toBe("this is a file");
+    expect(adapter.fileText(`${conflictDirectory}/Note.md`)).toBe("project note");
+  });
+
+  it("keeps a directory when the backup has a same-named file, even in overwrite mode", async () => {
+    const adapter = new FakeVaultAdapter();
+    adapter.writeFile("Note.md/Existing.md", "keep me");
+    const { manifest, objects } = buildManifest({ "Note.md": "restored file" });
+    const result = await restoreSnapshotToVault(
+      fakeRepository(SET_ID, objects),
+      manifest,
+      adapter,
+      { conflictMode: "overwrite" },
+    );
+    expect(result.overwrittenFiles).toBe(0);
+    expect(result.conflictFiles).toHaveLength(1);
+    expect(adapter.fileText("Note.md/Existing.md")).toBe("keep me");
+    expect(adapter.fileText(result.conflictFiles[0]!)).toBe("restored file");
+  });
+
+  it("refuses a mismatched backup set", async () => {
     const adapter = new FakeVaultAdapter();
     const { manifest, objects } = buildManifest({ "Note.md": "new" });
-    await expect(restoreSnapshotToVault(fakeRepository(SET_ID, objects), manifest, adapter, ".hidden-restore")).rejects.toMatchObject({
-      code: "BAD_DESTINATION",
-    });
-    const other = buildManifest({ "Note.md": "new" });
     await expect(
-      restoreSnapshotToVault(fakeRepository("vs-ffffffffffffffffffffffff", other.objects), other.manifest, adapter, "Other"),
+      restoreSnapshotToVault(fakeRepository("vs-ffffffffffffffffffffffff", objects), manifest, adapter),
     ).rejects.toMatchObject({ code: "BAD_MANIFEST" });
+    expect(adapter.filePaths()).toEqual([]);
   });
 
   it("cleans the hidden staging folder and leaves the vault untouched when download verification fails", async () => {
@@ -108,20 +193,11 @@ describe("restoreSnapshotToVault", () => {
     const { manifest, objects } = buildManifest({ "Note.md": "hello", "folder/A.md": "A" });
     const failing = new Set([sha256Hex("A")]);
     await expect(
-      restoreSnapshotToVault(fakeRepository(SET_ID, objects, failing), manifest, adapter, "Recovered"),
+      restoreSnapshotToVault(fakeRepository(SET_ID, objects, failing), manifest, adapter),
     ).rejects.toMatchObject({ code: "CORRUPT_OBJECT" });
     expect(adapter.filePaths()).toEqual(["Keep.md"]);
     expect(adapter.filePaths().some((path) => path.startsWith(".snapvault-restore-"))).toBe(false);
-    expect(adapter.filePaths().some((path) => path.startsWith("Recovered/"))).toBe(false);
-    await expect(adapter.exists("Recovered")).resolves.toBe(false);
-  });
-
-  it("supports nested visible destinations and keeps the exact file bytes", async () => {
-    const adapter = new FakeVaultAdapter();
-    const { manifest, objects } = buildManifest({ "binary.bin": "abc" });
-    const result = await restoreSnapshotToVault(fakeRepository(SET_ID, objects), manifest, adapter, "SnapVault Restored/2026-12-30");
-    expect(result.destination).toBe("SnapVault Restored/2026-12-30");
-    expect(adapter.fileText("SnapVault Restored/2026-12-30/binary.bin")).toBe("abc");
-    await expect(adapter.exists("SnapVault Restored")).resolves.toBe(true);
+    expect(adapter.hasFile("Note.md")).toBe(false);
+    expect(adapter.hasFile("folder/A.md")).toBe(false);
   });
 });

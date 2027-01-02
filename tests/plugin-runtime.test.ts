@@ -101,7 +101,7 @@ describe("plugin runtime orchestration", () => {
     expect(runtime.lastReadableError).toBeUndefined();
     expect(runtime.lastReadableFiles).toBe(2);
     const firstFolder = runtime.lastReadableFolder!;
-    expect(firstFolder).toMatch(/^\d{17}_全量$/);
+    expect(firstFolder).toMatch(/^\d{4}-\d{2}-\d{2}_\d{9}_桌面端_全量$/);
     expect(Notice.messages.some((notice) => notice.message.includes("全量备份完成"))).toBe(true);
     expect(await readText(path.join(targetPath, firstFolder), "Welcome.md")).toBe("hello vault");
     expect(await readText(path.join(targetPath, firstFolder), "folder/Note.md")).toBe("first version");

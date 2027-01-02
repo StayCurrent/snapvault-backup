@@ -32,7 +32,13 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
     containerEl.addClass("snapvault-settings", "snapvault-mobile-settings");
     const page = containerEl.createDiv({ cls: "snapvault-mobile-page" });
     const version = (this.plugin.manifest as { version?: string } | undefined)?.version;
-    const heading = new Setting(page).setName(tr("备份概览", "Backup overview")).setHeading();
+    const hero = page.createDiv({ cls: "snapvault-mobile-hero" });
+    const brandRow = hero.createDiv({ cls: "snapvault-mobile-hero-brand" });
+    const logo = brandRow.createDiv({ cls: "snapvault-mobile-hero-logo" });
+    setIcon(logo, SNAPVAULT_ICON_ID);
+    const identity = brandRow.createDiv({ cls: "snapvault-mobile-hero-identity" });
+    identity.createDiv({ cls: "snapvault-mobile-hero-eyebrow", text: "OBSIDIAN BACKUP SUITE" });
+    const heading = new Setting(identity).setName(tr("备份概览", "Backup overview")).setHeading();
     heading.settingEl.addClass("snapvault-mobile-heading");
     const headerMeta = heading.controlEl.createDiv({ cls: "snapvault-mobile-header-meta" });
     if (version) {
@@ -58,20 +64,34 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
         void this.controller.setLanguage(option.value).then(() => this.display());
       });
     }
-    page.createEl("p", {
+    hero.createEl("p", {
+      cls: "snapvault-mobile-hero-subtitle",
+      text: tr("为你的第二大脑，守住每一个时间点。", "Guard every moment of your second brain."),
+    });
+    hero.createEl("p", {
       cls: "snapvault-mobile-lead",
       text: tr(
-        "为知识库创建定时备份、历史恢复点和可读备份文件夹。移动端仅支持阿里云 OSS 与 S3 兼容对象存储。",
-        "Create scheduled backups, historical recovery points and readable backup folders for your vault. Mobile supports only Alibaba Cloud OSS and S3-compatible storage.",
+        "一款面向 Obsidian 库的定时备份插件，支持全量备份、增量备份、可读备份文件夹与自动清理过期备份。移动端仅支持阿里云 OSS 与 S3 兼容对象存储。",
+        "A scheduled backup plugin for your Obsidian vault, with full and incremental backups, readable backup folders and automatic cleanup of expired recovery points. Mobile supports only Alibaba Cloud OSS and S3-compatible storage.",
       ),
     });
-    page.createEl("p", {
+    hero.createEl("p", {
       cls: "snapvault-mobile-companion",
       text: tr(
         "SnapVault Backup 专注于定时备份与历史恢复点；如果你需要端到端加密的多设备同步，请使用 SnapVault Sync 插件。",
         "SnapVault Backup focuses on scheduled backups and historical recovery points. For end-to-end encrypted multi-device sync, use the SnapVault Sync plugin.",
       ),
     });
+    const heroChips = hero.createDiv({ cls: "snapvault-mobile-hero-chips" });
+    for (const [iconName, label] of [
+      ["cloud", tr("仅 OSS / S3", "OSS / S3 only")],
+      ["file-text", tr("Markdown 原文", "Original Markdown")],
+      ["layers", tr("全量 + 增量", "Full + incremental")],
+    ] as const) {
+      const chip = heroChips.createSpan({ cls: "snapvault-mobile-hero-chip" });
+      setIcon(chip.createSpan({ cls: "snapvault-mobile-hero-chip-icon" }), iconName);
+      chip.createSpan({ text: label });
+    }
 
     const incompleteCount = Object.values(this.controller.state.runtime).filter((runtime) => runtime.lastIncompleteAt).length;
     if (incompleteCount > 0) {
@@ -147,6 +167,15 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
           `${active.processed} / ${active.total} files processed`,
         ));
       }
+      if (active.addedFiles !== undefined) {
+        parts.push(tr(`新增 ${active.addedFiles} 个文件`, `${active.addedFiles} file(s) added`));
+      }
+      if (active.modifiedFiles !== undefined && active.modifiedFiles > 0) {
+        parts.push(tr(`修改 ${active.modifiedFiles} 个文件`, `${active.modifiedFiles} file(s) modified`));
+      }
+      if (active.deletedFiles !== undefined && active.deletedFiles > 0) {
+        parts.push(tr(`删除 ${active.deletedFiles} 个文件`, `${active.deletedFiles} file(s) deleted`));
+      }
       if (active.uploadedObjects !== undefined) {
         parts.push(
           active.uploadedObjects === 0
@@ -214,15 +243,17 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
       ),
     });
 
-    const grid = about.createDiv({ cls: "snapvault-mobile-info-grid" });
-    const info = (iconName: string, title: string, text: string): void => {
-      const card = grid.createDiv({ cls: "snapvault-mobile-info-card" });
-      const icon = card.createDiv({ cls: "snapvault-mobile-info-icon" });
+    const panel = about.createDiv({ cls: "snapvault-mobile-info-panel" });
+    const info = (iconName: string, title: string, texts: string | string[]): void => {
+      const section = panel.createDiv({ cls: "snapvault-mobile-info-section" });
+      const icon = section.createDiv({ cls: "snapvault-mobile-info-icon" });
       setIcon(icon, iconName);
-      const copy = card.createDiv({ cls: "snapvault-mobile-info-copy" });
+      const copy = section.createDiv({ cls: "snapvault-mobile-info-copy" });
       const heading = new Setting(copy).setName(title).setHeading();
       heading.settingEl.addClass("snapvault-mobile-info-heading");
-      copy.createEl("p", { text });
+      for (const text of Array.isArray(texts) ? texts : [texts]) {
+        copy.createEl("p", { text });
+      }
     };
     info(
       "monitor",
@@ -244,26 +275,24 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
       "folder-heart",
       tr("备份与恢复", "Backup and restore"),
       tr(
-        "每个时间点都会生成独立、完整的可读备份文件夹与校验恢复点。历史回滚通过“从备份恢复”完成，恢复会写入当前知识库内的新文件夹，不会覆盖正在使用的笔记。",
-        "Each recovery point is independent and includes a complete manifest and readable backup folder. Roll back with “Restore from backup”; restore writes a new folder inside the current vault and never overwrites notes in use.",
+        "每个时间点都会生成独立、完整的可读备份文件夹与校验恢复点。历史回滚通过“从备份恢复”完成；移动端会按原相对路径合并到当前知识库，同名冲突默认保留两个文件，也可以在确认框中选择用恢复版本覆盖。当前库中额外存在的文件不会被删除。",
+        "Each recovery point is independent and includes a complete manifest and readable backup folder. Roll back with “Restore from backup”; mobile merges files into the current vault at their original relative paths, keeps both files on a conflict by default, or can overwrite after choosing that option in the confirmation dialog. Files that exist only in the current vault are never deleted.",
       ),
     );
-
-    const privacy = about.createDiv({ cls: "snapvault-mobile-privacy" });
-    const privacyHeading = new Setting(privacy).setName(tr("数据与凭据", "Data & credentials")).setHeading();
-    privacyHeading.settingEl.addClass("snapvault-mobile-info-heading");
-    privacy.createEl("p", {
-      text: tr(
-        "OSS / S3 的访问密钥保存在本机 Obsidian SecretStorage，不写入插件 data.json、知识库或备份清单。恢复点是带校验值的开放格式；即使本地索引丢失，也能从目标端重建并恢复。",
-        "OSS / S3 access keys stay in local Obsidian SecretStorage—not in data.json, your vault or manifests. Recovery points are an open, checksummed format; even if the local index is lost they can be rebuilt from the target and restored.",
-      ),
-    });
-    privacy.createEl("p", {
-      text: tr(
-        "SnapVault 没有遥测，也不会连接作者控制的服务器。只有测试连接时会写入并删除一个探测对象；备份仅写入你选择的目标，清理仅处理属于本插件且已过期的数据。删除计划不会删除目标上已经存在的备份。",
-        "SnapVault has no telemetry and does not connect to an author-controlled server. Only the connection test writes and deletes a probe object; backups write only to your chosen target, and cleanup only removes expired data belonging to this plugin. Deleting a plan never deletes existing backups at the target.",
-      ),
-    });
+    info(
+      "key-round",
+      tr("数据与凭据", "Data & credentials"),
+      [
+        tr(
+          "OSS / S3 的访问密钥保存在本机 Obsidian SecretStorage，不写入插件 data.json、知识库或备份清单。恢复点是带校验值的开放格式；即使本地索引丢失，也能从目标端重建并恢复。",
+          "OSS / S3 access keys stay in local Obsidian SecretStorage—not in data.json, your vault or manifests. Recovery points are an open, checksummed format; even if the local index is lost they can be rebuilt from the target and restored.",
+        ),
+        tr(
+          "SnapVault 没有遥测，也不会连接作者控制的服务器。只有测试连接时会写入并删除一个探测对象；备份仅写入你选择的目标，清理仅处理属于本插件且已过期的数据。删除计划不会删除目标上已经存在的备份。",
+          "SnapVault has no telemetry and does not connect to an author-controlled server. Only the connection test writes and deletes a probe object; backups write only to your chosen target, and cleanup only removes expired data belonging to this plugin. Deleting a plan never deletes existing backups at the target.",
+        ),
+      ],
+    );
     this.renderSponsor(about);
   }
 
@@ -283,7 +312,10 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
     });
     if (!url) return;
     const sponsor = parent.createDiv({ cls: "snapvault-mobile-sponsor" });
-    const copy = sponsor.createDiv({ cls: "snapvault-mobile-info-copy" });
+    const sponsorIcon = sponsor.createDiv({ cls: "snapvault-mobile-sponsor-icon" });
+    setIcon(sponsorIcon, "coffee");
+    const body = sponsor.createDiv({ cls: "snapvault-mobile-sponsor-body" });
+    const copy = body.createDiv({ cls: "snapvault-mobile-info-copy" });
     const heading = new Setting(copy).setName(tr("请作者喝一杯咖啡", "Buy the author a coffee")).setHeading();
     heading.settingEl.addClass("snapvault-mobile-info-heading");
     copy.createEl("p", {
@@ -292,7 +324,7 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
         "SnapVault is free for everyone. If it helps you, you may optionally visit Afdian to buy the author a coffee and encourage continued maintenance.",
       ),
     });
-    const link = sponsor.createEl("a", { cls: "snapvault-btn is-secondary", href: url, text: tr("前往爱发电支持", "Support on Afdian") });
+    const link = body.createEl("a", { cls: "snapvault-btn is-secondary", href: url, text: tr("前往爱发电支持", "Support on Afdian") });
     link.setAttribute("target", "_blank");
     link.setAttribute("rel", "noopener noreferrer");
   }
@@ -420,9 +452,14 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
             `, ${result.runStats.reusedObjects} file(s) reused from existing backup data`,
           )
         : "";
+      const changes = result.manifest.stats;
+      const changeSummary = tr(
+        `新增 ${changes.added} 个文件，修改 ${changes.modified} 个文件，删除 ${changes.deleted} 个文件`,
+        `added ${changes.added}, modified ${changes.modified}, deleted ${changes.deleted}`,
+      );
       new Notice(tr(
-        `“${plan.name}”备份完成：${result.manifest.mode === "full" ? "全量" : "增量"}，已备份 ${result.manifest.files.length} 个文件；${uploaded}${reused}。`,
-        `“${plan.name}” backup complete: ${result.manifest.mode === "full" ? "full" : "incremental"}, ${result.manifest.files.length} file(s) backed up; ${uploaded}${reused}.`,
+        `“${plan.name}”备份完成：${result.manifest.mode === "full" ? "全量" : "增量"}，已备份 ${result.manifest.files.length} 个文件（${changeSummary}）；${uploaded}${reused}。`,
+        `“${plan.name}” backup complete: ${result.manifest.mode === "full" ? "full" : "incremental"}, ${result.manifest.files.length} file(s) backed up (${changeSummary}); ${uploaded}${reused}.`,
       ), 9000);
     } catch (error) {
       notifyError(error);

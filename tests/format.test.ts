@@ -97,8 +97,9 @@ describe("snapshot manifest format", () => {
     expect(full < incremental).toBe(true);
     const local = new Date(2026, 11, 19, 17, 28, 20, 123);
     expect(formatDateYmd(local)).toBe("20261219");
-    expect(makeBackupFolderName(local, "full")).toBe("20261219172820123_全量");
-    expect(makeBackupFolderName(local, "incremental")).toBe("20261219172820123_增量");
+    expect(makeBackupFolderName(local, "full")).toBe("2026-12-19_172820123_桌面端_全量");
+    expect(makeBackupFolderName(local, "incremental")).toBe("2026-12-19_172820123_桌面端_增量");
+    expect(makeBackupFolderName(local, "full", "mobile")).toBe("2026-12-19_172820123_移动端_全量");
   });
 
   it("canonical JSON is independent of object key insertion order", () => {
@@ -111,6 +112,8 @@ describe("snapshot manifest format", () => {
     expect(isBackupFolderName("20261219172820123_全量")).toBe(true);
     expect(isBackupFolderName("2026-12-19_20-25-46.900_全量")).toBe(true);
     expect(isBackupFolderName("2026-12-19_20-25-46.900_增量")).toBe(true);
+    expect(isBackupFolderName("2026-12-19_172820123_桌面端_全量")).toBe(true);
+    expect(isBackupFolderName("2026-12-19_172820123_移动端_增量")).toBe(true);
     expect(isBackupFolderName("../outside")).toBe(false);
     expect(isBackupFolderName("2026-12-19_20-25-46.900_全量/../../outside")).toBe(false);
 

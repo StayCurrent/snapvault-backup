@@ -42,8 +42,8 @@ export class MobileRecoveryPointsModal extends Modal {
     contentEl.createEl("p", {
       cls: "snapvault-modal-intro",
       text: tr(
-        "恢复点保存在云端。验证只会下载回读校验，不会修改知识库；“从备份恢复”会先确认，并把内容写入当前知识库内的新文件夹。",
-        "Recovery points live in cloud storage. Verification only downloads and checks data without changing the vault; Restore from backup asks for confirmation and writes to a new folder inside the current vault.",
+        "恢复点保存在云端。验证只会下载回读校验，不会修改知识库；“从备份恢复”会按原相对路径合并到当前知识库，不存在的文件会补回，内容相同的文件会跳过，当前库中额外存在的文件不会被删除。",
+        "Recovery points live in cloud storage. Verification only downloads and checks data without changing the vault; Restore from backup merges files into the current vault at their original relative paths. Missing files are restored, identical files are skipped, and files that exist only in the current vault are left untouched.",
       ),
     });
     contentEl.createDiv({ cls: "snapvault-mobile-recovery-target", text: targetLabel(this.plan.target) });
@@ -211,27 +211,58 @@ export class MobileRecoveryPointsModal extends Modal {
 
   private confirmRestore(point: MobileRecoveryPoint): void {
     if (this.actionBusy) return;
+    let overwrite = false;
     const message = tr(
-      `将从恢复点 ${formatDateTime(point.createdAt)} 恢复 ${point.fileCount} 个文件（${formatBytes(point.totalBytes)}）。\n\n恢复会先下载并校验到临时目录，全部通过后才写入当前知识库内的新文件夹；现有笔记不会被覆盖或修改。过程中请保持 Obsidian 打开。\n\n确认要恢复这个恢复点吗？`,
-      `Restore ${point.fileCount} file(s) (${formatBytes(point.totalBytes)}) from the recovery point at ${formatDateTime(point.createdAt)}.\n\nFiles are downloaded and verified in a staging area first, then written to a new folder inside this vault. Existing notes are not overwritten or modified. Keep Obsidian open during the restore.\n\nRestore this recovery point?`,
+      `将从恢复点 ${formatDateTime(point.createdAt)} 恢复 ${point.fileCount} 个文件（${formatBytes(point.totalBytes)}）到当前知识库。\n\n恢复会先下载并校验全部对象，再按原相对路径写入。当前库没有的文件会直接补回；内容相同的文件会跳过；当前库中额外存在的文件不会删除。\n\n若遇到同名但内容不同的文件：\n默认关闭下方选项时，保留现有文件，并把恢复版本另存为带“恢复冲突”标记的副本。\n开启下方选项时，用恢复版本覆盖现有文件；当前版本会被替换。\n\n过程中请保持 Obsidian 打开。确认要恢复这个恢复点吗？`,
+      `Restore ${point.fileCount} file(s) (${formatBytes(point.totalBytes)}) from the recovery point at ${formatDateTime(point.createdAt)} into the current vault.\n\nAll objects are downloaded and verified first, then written at their original relative paths. Missing files are restored, identical files are skipped, and files that exist only in the current vault are left untouched.\n\nWhen an existing file has the same path but different content:\nWith the option below off, the existing file is kept and the restored version is saved beside it with a “恢复冲突” conflict marker.\nWith the option below on, the existing file is replaced by the restored version; the current version will be replaced.\n\nKeep Obsidian open during the restore. Restore this recovery point?`,
     );
     new ConfirmModal(this.app, {
       title: tr("确认从备份恢复", "Confirm restore from backup"),
       message,
       confirmLabel: tr("开始恢复", "Start restore"),
+      toggles: [{
+        label: tr("用恢复版本覆盖现有同名文件", "Overwrite existing files with the restored version"),
+        description: tr(
+          "默认关闭：两个文件都保留，恢复版本保存为“文件名 (恢复冲突 时间).md”。开启后，内容不同的同名现有文件会被恢复版本覆盖，当前版本会被替换。",
+          "Off by default: keep both files and save the restored version as “name (恢复冲突 time).md”. When on, existing files with the same path but different content are replaced by the restored version.",
+        ),
+        checked: false,
+        onChange: (checked: boolean) => { overwrite = checked; },
+      }],
       onConfirm: () => {
         this.close();
-        void this.restore(point);
+        void this.restore(point, overwrite);
       },
     }).open();
   }
 
-  private async restore(point: MobileRecoveryPoint): Promise<void> {
+  private async restore(point: MobileRecoveryPoint, overwrite: boolean): Promise<void> {
     try {
-      const result = await this.controller.restoreRecoveryPoint(this.plan.id, point.id, point.backupSetId);
+      const result = await this.controller.restoreRecoveryPoint(
+        this.plan.id,
+        point.id,
+        point.backupSetId,
+        { conflictMode: overwrite ? "overwrite" : "keep-both" },
+      );
+      const details: string[] = [];
+      if (result.overwrittenFiles > 0) {
+        details.push(tr(`覆盖 ${result.overwrittenFiles} 个现有文件`, `overwrote ${result.overwrittenFiles} existing file(s)`));
+      }
+      if (result.conflictFiles.length > 0) {
+        details.push(tr(`${result.conflictFiles.length} 个冲突副本`, `${result.conflictFiles.length} conflict copy/copies`));
+      }
+      if (result.conflictDirectories.length > 0) {
+        details.push(tr(`${result.conflictDirectories.length} 个冲突目录`, `${result.conflictDirectories.length} conflict director(ies)`));
+      }
+      if (result.skippedFiles > 0) {
+        details.push(tr(`跳过 ${result.skippedFiles} 个内容相同的文件`, `skipped ${result.skippedFiles} identical file(s)`));
+      }
+      const detailText = details.length > 0
+        ? tr(`；其中${details.join("、")}`, `; ${details.join(", ")}`)
+        : "";
       new Notice(tr(
-        `已从 ${formatDateTime(point.createdAt)} 的恢复点恢复 ${result.restoredFiles} 个文件到当前知识库的新文件夹：${result.destination}`,
-        `Restored ${result.restoredFiles} file(s) from the recovery point at ${formatDateTime(point.createdAt)} into a new folder in this vault: ${result.destination}`,
+        `已从 ${formatDateTime(point.createdAt)} 的恢复点恢复 ${result.restoredFiles} 个文件到当前知识库${detailText}。`,
+        `Restored ${result.restoredFiles} file(s) from the recovery point at ${formatDateTime(point.createdAt)} into the current vault${detailText}.`,
       ), 10000);
     } catch (error) {
       new Notice(`SnapVault Backup：${localizeText(describeError(error))}`, 10000);

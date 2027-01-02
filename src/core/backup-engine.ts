@@ -20,6 +20,8 @@ export interface BackupEngineOptions {
   profile: BackupProfile;
   deviceId: string;
   deviceName: string;
+  /** Platform that produced this snapshot; used in the readable folder name. */
+  origin?: "mobile" | "desktop";
   signal?: AbortSignal;
   /** Called after this run successfully uploaded (or repaired) one object. */
   onObjectUploaded?: (hash: string) => void;
@@ -173,7 +175,15 @@ export class BackupEngine {
     }
 
     throwIfAborted(signal);
-    this.progress({ phase: "sealing" });
+    this.progress({
+      phase: "sealing",
+      processed: entries.length,
+      total: tree.files.length,
+      addedFiles: added,
+      modifiedFiles: modified,
+      deletedFiles: deleted,
+      unchangedFiles: unchanged,
+    });
     let sealedAt = this.now();
     if (previous) {
       const previousMs = Date.parse(previous.createdAt);
@@ -195,7 +205,7 @@ export class BackupEngine {
       backupSetId,
       mode,
       createdAt: sealedAt.toISOString(),
-      backupFolderName: makeBackupFolderName(sealedAt, mode),
+      backupFolderName: makeBackupFolderName(sealedAt, mode, this.options.origin ?? "desktop"),
       deviceId,
       deviceName,
       profile,

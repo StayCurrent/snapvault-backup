@@ -1,7 +1,7 @@
 import path from "node:path";
 import { App, Modal, Notice } from "obsidian";
 import { describeError } from "../core/errors";
-import { formatDateTimeCompact, makeBackupFolderName, profileLabel, snapshotIdMode, snapshotIdTime } from "../core/format";
+import { formatDateTimeCompact, profileLabel, snapshotIdMode, snapshotIdTime } from "../core/format";
 import type { BackupRepository, DiscoveredSet } from "../core/repository";
 import type { SnapshotManifest } from "../core/types";
 import type SnapVaultPlugin from "../desktop-main";
@@ -186,7 +186,9 @@ export class RestoreModal extends Modal {
       for (const id of ids) {
         const time = snapshotIdTime(id);
         const rawMode = snapshotIdMode(id);
-        const folderLabel = time && rawMode ? makeBackupFolderName(time, rawMode) : id;
+        const folderLabel = time && rawMode
+          ? `${formatDateTime(time)} · ${rawMode === "full" ? tr("全量", "Full") : tr("增量", "Incremental")}`
+          : id;
         this.snapshotSelect.createEl("option", {
           text: folderLabel,
           value: id,

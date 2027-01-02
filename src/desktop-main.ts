@@ -515,6 +515,7 @@ export default class SnapVaultPlugin extends Plugin {
         profile: plan.profile,
         deviceId: this.localState.deviceId,
         deviceName: this.localState.deviceName,
+        origin: "desktop",
         signal: abort.signal,
         onObjectUploaded: (hash) => uploadedThisRun.add(hash),
         onProgress: (progress) => this.setActiveProgress(progress),

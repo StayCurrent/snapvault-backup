@@ -7,7 +7,15 @@ export interface ConfirmOptions {
   message: string;
   confirmLabel: string;
   danger?: boolean;
+  toggles?: ConfirmToggle[];
   onConfirm: () => Promise<void> | void;
+}
+
+export interface ConfirmToggle {
+  label: string;
+  description?: string;
+  checked?: boolean;
+  onChange?: (checked: boolean) => void;
 }
 
 export class ConfirmModal extends Modal {
@@ -20,6 +28,17 @@ export class ConfirmModal extends Modal {
     this.contentEl.addClass("snapvault-confirm-modal");
     for (const paragraph of this.options.message.split("\n")) {
       this.contentEl.createEl("p", { text: paragraph });
+    }
+    for (const toggle of this.options.toggles ?? []) {
+      const option = this.contentEl.createEl("label", { cls: "snapvault-confirm-option" });
+      const input = option.createEl("input", { type: "checkbox" });
+      input.checked = toggle.checked ?? false;
+      input.addEventListener("change", () => toggle.onChange?.(input.checked));
+      const copy = option.createDiv({ cls: "snapvault-confirm-option-copy" });
+      copy.createDiv({ cls: "snapvault-confirm-option-label", text: toggle.label });
+      if (toggle.description) {
+        copy.createDiv({ cls: "snapvault-confirm-option-description", text: toggle.description });
+      }
     }
     const buttons = this.contentEl.createDiv({ cls: "snapvault-modal-buttons" });
     const cancel = buttons.createEl("button", { text: "取消", cls: "snapvault-btn is-ghost" });

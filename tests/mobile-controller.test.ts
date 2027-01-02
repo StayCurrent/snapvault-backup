@@ -36,7 +36,7 @@ function makeApp(adapter: FakeVaultAdapter): TestApp {
 function makePlugin(app: TestApp): Plugin {
   return {
     app,
-    manifest: { id: "snapvault-backup", version: "1.3.14" },
+    manifest: { id: "snapvault-backup", version: "1.3.15" },
   } as unknown as Plugin;
 }
 
@@ -116,7 +116,7 @@ describe("MobileBackupController", () => {
     expect(first.cleanupError).toBeUndefined();
     expect(controller.state.runtime[plan.id]?.activeBackup).toBeUndefined();
     expect(controller.state.runtime[plan.id]?.lastIncompleteAt).toBeUndefined();
-    expect(controller.state.runtime[plan.id]?.lastReadableFolder).toContain("_全量");
+    expect(controller.state.runtime[plan.id]?.lastReadableFolder).toMatch(/_移动端_全量$/);
 
     const points = await controller.listRecoveryPoints(plan.id);
     expect(points).toHaveLength(1);
@@ -147,16 +147,21 @@ describe("MobileBackupController", () => {
     expect(controller.state.runtime[plan.id]?.lastSuccessAt).toBe(second.manifest.createdAt);
     expect(controller.state.runtime[plan.id]?.lastSnapshotId).toBe(second.manifest.id);
 
-    const specificRestore = await controller.restoreRecoveryPoint(plan.id, first.manifest.id, first.manifest.backupSetId);
+    const specificRestore = await controller.restoreRecoveryPoint(
+      plan.id,
+      first.manifest.id,
+      first.manifest.backupSetId,
+      { conflictMode: "overwrite" },
+    );
     expect(specificRestore.snapshotId).toBe(first.manifest.id);
-    expect(adapter.fileText(`${specificRestore.destination}/Note.md`)).toBe("first version");
+    expect(specificRestore).toMatchObject({ restoredFiles: 1, overwrittenFiles: 1, skippedFiles: 1 });
+    expect(adapter.fileText("Note.md")).toBe("first version");
 
-    const restored = await controller.restoreLatest(plan.id);
-    expect(restored.restoredFiles).toBe(2);
-    expect(restored.destination.startsWith("SnapVault Restored/")).toBe(true);
-    expect(adapter.fileText(`${restored.destination}/Note.md`)).toBe("second version");
-    expect(adapter.fileText(`${restored.destination}/folder/Sub.md`)).toBe("sub note");
+    const restored = await controller.restoreLatest(plan.id, { conflictMode: "overwrite" });
+    expect(restored).toMatchObject({ restoredFiles: 1, overwrittenFiles: 1, skippedFiles: 1 });
+    expect(restored.conflictFiles).toEqual([]);
     expect(adapter.fileText("Note.md")).toBe("second version");
+    expect(adapter.fileText("folder/Sub.md")).toBe("sub note");
     expect(adapter.filePaths().some((file) => file.startsWith(".snapvault-restore-"))).toBe(false);
     expect(controller.busy).toBe(false);
     expect(controller.activeTask).toBeNull();
@@ -233,7 +238,7 @@ describe("MobileBackupController", () => {
 
     observed.length = 0;
     const restored = await controller.restoreRecoveryPoint(plan.id, backup.manifest.id, backup.manifest.backupSetId);
-    expect(restored.restoredFiles).toBe(2);
+    expect(restored).toMatchObject({ restoredFiles: 0, skippedFiles: 2, conflictFiles: [] });
     expect(observed.some((entry) => entry.phase === "restoring" && entry.processed === 2 && entry.total === 2)).toBe(true);
     expect(controller.activeTask).toBeNull();
   });
@@ -255,10 +260,46 @@ describe("MobileBackupController", () => {
     expect(verification.snapshotId).toBe(backupA.manifest.id);
     expect(verification.checkedFiles).toBe(2);
 
+    adapter.deleteFile("Note.md");
+    adapter.deleteFile("folder/Sub.md");
     const restored = await controllerB.restoreLatest(planB.id);
     expect(restored.snapshotId).toBe(backupA.manifest.id);
-    expect(adapter.fileText(`${restored.destination}/Note.md`)).toBe("first version");
-    expect(adapter.fileText(`${restored.destination}/folder/Sub.md`)).toBe("sub note");
+    expect(restored.restoredFiles).toBe(2);
+    expect(adapter.fileText("Note.md")).toBe("first version");
+    expect(adapter.fileText("folder/Sub.md")).toBe("sub note");
+  });
+
+  it("reports a newly added file even when its content reuses an existing object", async () => {
+    const controller = makeController(app, storage, targetRoot);
+    const plan = makePlan();
+    await controller.savePlan(plan, CREDENTIAL);
+    await controller.runBackup(plan.id, "full");
+
+    const observed: Array<{ addedFiles?: number; modifiedFiles?: number; deletedFiles?: number; uploadedObjects?: number }> = [];
+    controller.onProgress = () => {
+      const task = controller.activeTask;
+      if (!task) return;
+      observed.push({
+        addedFiles: task.addedFiles,
+        modifiedFiles: task.modifiedFiles,
+        deletedFiles: task.deletedFiles,
+        uploadedObjects: task.uploadedObjects,
+      });
+    };
+
+    adapter.writeFile("Copy of note.md", "first version");
+    const second = await controller.runBackup(plan.id, "incremental");
+    expect(second.manifest.files.map((file) => file.path)).toContain("Copy of note.md");
+    expect(second.manifest.files).toHaveLength(3);
+    expect(second.manifest.stats.added).toBe(1);
+    expect(second.runStats.uploadedObjects).toBe(0);
+    expect(second.runStats.reusedObjects).toBe(3);
+    expect(observed.some((entry) =>
+      entry.addedFiles === 1
+      && entry.modifiedFiles === 0
+      && entry.deletedFiles === 0
+      && entry.uploadedObjects === 0,
+    )).toBe(true);
   });
 
   it("restores a newly backed-up file that was deleted before a later snapshot", async () => {
@@ -295,17 +336,17 @@ describe("MobileBackupController", () => {
       withNewFile.manifest.id,
       withNewFile.manifest.backupSetId,
     );
-    expect(restoredWithFile.restoredFiles).toBe(3);
-    expect(adapter.fileText(`${restoredWithFile.destination}/New note.md`)).toBe("new note content");
-    expect(adapter.hasFile("New note.md")).toBe(false);
+    expect(restoredWithFile).toMatchObject({ restoredFiles: 1, skippedFiles: 2, conflictFiles: [] });
+    expect(adapter.fileText("New note.md")).toBe("new note content");
 
+    adapter.deleteFile("New note.md");
     const restoredAfterDeletion = await controller.restoreRecoveryPoint(
       plan.id,
       afterDeletion.manifest.id,
       afterDeletion.manifest.backupSetId,
     );
-    expect(restoredAfterDeletion.restoredFiles).toBe(2);
-    expect(adapter.hasFile(`${restoredAfterDeletion.destination}/New note.md`)).toBe(false);
+    expect(restoredAfterDeletion).toMatchObject({ restoredFiles: 0, skippedFiles: 2 });
+    expect(adapter.hasFile("New note.md")).toBe(false);
   });
 
   it("lists and restores recovery points from other backup sets even when the current plan has its own points", async () => {
@@ -331,13 +372,14 @@ describe("MobileBackupController", () => {
     });
     expect(otherPoint?.addedFiles).toContain("Other device.md");
 
+    adapter.deleteFile("Other device.md");
     const restored = await controllerA.restoreRecoveryPoint(
       planA.id,
       otherPoint!.id,
       otherPoint!.backupSetId,
     );
-    expect(restored.restoredFiles).toBe(3);
-    expect(adapter.fileText(`${restored.destination}/Other device.md`)).toBe("from the other device");
+    expect(restored).toMatchObject({ restoredFiles: 1, skippedFiles: 2, conflictFiles: [] });
+    expect(adapter.fileText("Other device.md")).toBe("from the other device");
   });
 
   it("runs due plans from the scheduler and skips paused plans", async () => {

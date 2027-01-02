@@ -25,7 +25,7 @@ As of 1.3.0 the plugin runs on desktop and mobile (Android/iOS). Backups run onl
 Keys below a target's configured root/prefix:
 
 ```text
-20261219165803427_全量/                    # visible readable backup folder (default Markdown mode)
+2027-01-02_204500123_移动端_全量/          # visible readable backup folder (default Markdown mode)
   Notes/Plan.md                            # original source bytes + original relative path
 .snapvault/
   <backupSetId>/
@@ -43,7 +43,7 @@ Keys below a target's configured root/prefix:
 
 ## Readable backup folders (0.3)
 
-`objects/sha256/**` contains complete original file bytes; no Markdown chunking or rendering occurs. Each manifest records `backupFolderName = YYYYMMDDHHmmssSSS_全量|增量` in local time, built by `makeBackupFolderName(sealedAt, mode)`, for example `20261219172820123_全量`. `YYYYMMDD` is the compact year-month-day date matching the product example `20261219`; the snapshot ID still uses UTC for sorting. The engine bumps `sealedAt` by 1 ms when needed to keep snapshot IDs/folder names strictly increasing and unique inside a set. The same compact date convention is used by the default plan name (`知识库备份 20261219`), status date/time displays (`YYYYMMDD HH:mm:ss`), restore destination suffix (`YYYYMMDDHHmmss`) and verification notices.
+`objects/sha256/**` contains complete original file bytes; no Markdown chunking or rendering occurs. Each manifest records `backupFolderName = YYYY-MM-DD_HHmmssSSS_移动端|桌面端_全量|增量` in local time, built by `makeBackupFolderName(sealedAt, mode, origin)`, for example `2027-01-02_204500123_移动端_全量`. The snapshot ID still uses UTC for sorting. The engine bumps `sealedAt` by 1 ms when needed to keep snapshot IDs/folder names strictly increasing and unique inside a set. Historical compact and dashed folder names remain accepted by the manifest validation and readable-folder helpers. Other user-facing date formats (default plan names, status displays and the desktop restore destination suffix) remain unchanged.
 
 `readableBackups` on a plan controls an optional visible folder published for every recovery point:
 
@@ -127,16 +127,16 @@ This is recovery to a new location, not in-place merge. A user opens the restore
 
 ## Mobile restore transaction
 
-`restoreSnapshotToVault(repo, manifest, adapter, destination)` is the mobile counterpart and writes inside the current vault:
+`restoreSnapshotToVault(repo, manifest, adapter, options)` is the mobile counterpart and merges into the current vault root:
 
 1. Validate the manifest shape/checksum and require `manifest.backupSetId === repo.backupSetId`.
-2. Accept only a vault-relative visible destination (dot-prefixed segments are rejected) that does not already exist.
-3. Create a random hidden staging folder `.snapvault-restore-<hex>` at the vault root and ensure destination parent directories exist.
-4. Materialize manifest directories and files under the staging folder. Every file is downloaded through `repo.readObject(hash, size)`, which verifies SHA-256 and size, then written via `adapter.writeBinary`.
-5. Re-check that the destination still does not exist, then rename the staging folder to the destination. Only this final rename makes the restored copy visible.
-6. On any failure, remove the staging folder recursively; the destination is never created and existing vault files are untouched. The return value reports restored files/bytes/directories.
+2. Validate every manifest path and create a random hidden staging folder `.snapvault-restore-<hex>` at the vault root.
+3. Materialize manifest directories and files under staging. Every file is downloaded through `repo.readObject(hash, size)`, which verifies SHA-256 and size, then written via `adapter.writeBinary`.
+4. After all downloads succeed, build missing directories and process files at their original relative paths. Identical existing files are skipped; missing files are written; files that exist only in the vault are left alone.
+5. When a file already exists with different content, the default `keep-both` mode leaves it untouched and writes the restored version as `name (恢复冲突 recovery-point-time).ext`, adding a numeric suffix if needed. The explicit `overwrite` mode replaces differing files instead. File-versus-directory collisions are always handled without deleting the existing directory, using a marked conflict directory or file.
+6. The return value reports restored files/bytes/created directories, skipped identical files, overwritten files, and conflict file/directory paths. A download or integrity failure removes staging and leaves the vault untouched; if writing fails after verification, the error explicitly says that a partial merge may exist, and existing files not selected for overwrite are never replaced.
 
-The mobile controller picks a default destination `SnapVault Restored/<YYYYMMDD-HHmmss>-<snapshot-id-prefix>` and adds a numeric suffix if that path already exists.
+The controller calls this function with no destination. The current vault root is the destination; `SnapVault Restored/...` is no longer created by mobile restore.
 
 ## Verification
 

@@ -2,7 +2,7 @@ import { Plugin, type App } from "obsidian";
 import { BackupEngine } from "../core/backup-engine";
 import { deriveSetId } from "../core/codec";
 import { describeError, errorCode, SnapVaultError } from "../core/errors";
-import { restoreSnapshotToVault } from "../core/mobile-restore";
+import { restoreSnapshotToVault, type MobileRestoreResult, type RestoreConflictMode } from "../core/mobile-restore";
 import {
   sameMobileTarget,
   validateMobileBackupPlan,
@@ -18,7 +18,7 @@ import { BackupRepository, discoverBackupSets } from "../core/repository";
 import { materializeReadableBackup } from "../core/readable-backup";
 import { applyRetention } from "../core/retention";
 import { chooseDueMode, nextRetryAt, postSaveGraceMs } from "../core/schedule";
-import type { BackupMode, BackupPlan, BackupProgress, BackupRunResult, OssCredential, RestoreResult, SnapshotManifest, TargetConfig, UiLanguage, VerificationResult } from "../core/types";
+import type { BackupMode, BackupPlan, BackupProgress, BackupRunResult, OssCredential, SnapshotManifest, TargetConfig, UiLanguage, VerificationResult } from "../core/types";
 import { verifySnapshotDeep } from "../core/verification";
 import { getUiLanguage, localizeText, setUiLanguage, tr } from "../i18n";
 import { SecretCredentialStore } from "../platform/credential-store";
@@ -39,6 +39,10 @@ export interface MobileActiveOperation {
   uploadedObjects?: number;
   uploadedBytes?: number;
   reusedObjects?: number;
+  addedFiles?: number;
+  modifiedFiles?: number;
+  deletedFiles?: number;
+  unchangedFiles?: number;
 }
 
 export interface MobileRecoveryPoint {
@@ -52,12 +56,6 @@ export interface MobileRecoveryPoint {
   deviceName: string;
   addedFiles: string[];
   deletedFiles: string[];
-}
-
-function restoreFolderName(now: Date, snapshotId: string): string {
-  const pad = (value: number, length = 2): string => String(value).padStart(length, "0");
-  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  return `SnapVault Restored/${stamp}-${snapshotId.slice(0, 8)}`;
 }
 
 /**
@@ -153,6 +151,10 @@ export class MobileBackupController {
       ...(progress.uploadedObjects !== undefined ? { uploadedObjects: progress.uploadedObjects } : {}),
       ...(progress.uploadedBytes !== undefined ? { uploadedBytes: progress.uploadedBytes } : {}),
       ...(progress.reusedObjects !== undefined ? { reusedObjects: progress.reusedObjects } : {}),
+      ...(progress.addedFiles !== undefined ? { addedFiles: progress.addedFiles } : {}),
+      ...(progress.modifiedFiles !== undefined ? { modifiedFiles: progress.modifiedFiles } : {}),
+      ...(progress.deletedFiles !== undefined ? { deletedFiles: progress.deletedFiles } : {}),
+      ...(progress.unchangedFiles !== undefined ? { unchangedFiles: progress.unchangedFiles } : {}),
     };
     this.activeTask = this.operation;
     try {
@@ -352,6 +354,7 @@ export class MobileBackupController {
         profile: plan.profile,
         deviceId: this.backupState.deviceId,
         deviceName: this.backupState.deviceName,
+        origin: "mobile",
         // Per-file progress is painted by the status area only. Notifying the
         // whole page here would rebuild every plan card whenever the engine
         // alternates between scanning and uploading one file.
@@ -601,7 +604,10 @@ export class MobileBackupController {
     }
   }
 
-  async restoreLatest(planId: string, destination?: string): Promise<RestoreResult> {
+  async restoreLatest(
+    planId: string,
+    options: { conflictMode?: RestoreConflictMode } = {},
+  ): Promise<MobileRestoreResult> {
     this.ensureIdle();
     const plan = this.plan(planId);
     const credential = this.credentialForPlan(planId);
@@ -614,14 +620,8 @@ export class MobileBackupController {
       if (!found) throw new SnapVaultError("BAD_MANIFEST", tr("还没有可恢复的恢复点。", "There is no recovery point to restore yet."));
       const latest = found.manifest;
       const adapter = this.app.vault.adapter;
-      const defaultName = restoreFolderName(new Date(), latest.id);
-      let targetPath = destination?.trim() || defaultName;
-      if (!destination) {
-        for (let suffix = 2; suffix < 100 && await adapter.exists(targetPath); suffix += 1) {
-          targetPath = `${defaultName}-${suffix}`;
-        }
-      }
-      return await restoreSnapshotToVault(found.repository, latest, adapter, targetPath, {
+      return await restoreSnapshotToVault(found.repository, latest, adapter, {
+        conflictMode: options.conflictMode,
         onProgress: (progress) => this.updateOperationProgress(progress),
       });
     } finally {
@@ -632,7 +632,12 @@ export class MobileBackupController {
     }
   }
 
-  async restoreRecoveryPoint(planId: string, snapshotId: string, backupSetId: string, destination?: string): Promise<RestoreResult> {
+  async restoreRecoveryPoint(
+    planId: string,
+    snapshotId: string,
+    backupSetId: string,
+    options: { conflictMode?: RestoreConflictMode } = {},
+  ): Promise<MobileRestoreResult> {
     this.ensureIdle();
     const plan = this.plan(planId);
     const credential = this.credentialForPlan(planId);
@@ -644,14 +649,8 @@ export class MobileBackupController {
       const repository = new BackupRepository(this.targetForPlan(plan, credential), backupSetId);
       const snapshot = await repository.getSnapshot(snapshotId);
       const adapter = this.app.vault.adapter;
-      const defaultName = restoreFolderName(new Date(), snapshot.id);
-      let targetPath = destination?.trim() || defaultName;
-      if (!destination) {
-        for (let suffix = 2; suffix < 100 && await adapter.exists(targetPath); suffix += 1) {
-          targetPath = `${defaultName}-${suffix}`;
-        }
-      }
-      return await restoreSnapshotToVault(repository, snapshot, adapter, targetPath, {
+      return await restoreSnapshotToVault(repository, snapshot, adapter, {
+        conflictMode: options.conflictMode,
         onProgress: (progress) => this.updateOperationProgress(progress),
       });
     } finally {

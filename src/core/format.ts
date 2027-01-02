@@ -16,12 +16,14 @@ export const HASH_RE = /^[a-f0-9]{64}$/;
 export const SNAPSHOT_ID_RE = /^(\d{8}T\d{9}Z)-([fi])-([a-f0-9]{8})$/;
 export const SET_ID_RE = /^vs-[a-f0-9]{24}$/;
 export const PLAN_ID_RE = /^plan-[a-f0-9]{16}$/;
-export const BACKUP_FOLDER_RE = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{3})_(全量|增量)$/;
+export const BACKUP_FOLDER_RE = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})(\d{3})_(移动端|桌面端)_(全量|增量)$/;
+const LEGACY_COMPACT_BACKUP_FOLDER_RE = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{3})_(全量|增量)$/;
 /**
  * Readable-folder names written by SnapVault 0.3–0.5. They are part of
  * checksummed historical manifests and must remain readable so upgrades can
  * verify old recovery points, run incrementals, restore, and expire them.
- * New folders always use the compact BACKUP_FOLDER_RE form above.
+ * New folders use the date/timestamp/origin/mode form above, while these
+ * historical names remain accepted.
  */
 export const LEGACY_BACKUP_FOLDER_RE = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.(\d{3})_(全量|增量)$/;
 
@@ -57,19 +59,23 @@ export function formatLocalDateTime(date: Date): string {
 }
 
 /**
- * User-visible backup folder name: compact local date YYYYMMDD + time HHmmss +
- * milliseconds SSS + type, for example 20261219172820123_全量.
- * (The requested example used XX as the trailing precision placeholder; this
- * implementation keeps full milliseconds as required earlier.)
+ * User-visible backup folder name: local date, timestamp (with milliseconds),
+ * origin (mobile or desktop) and snapshot type. Example:
+ * 2027-01-02_204500123_移动端_全量.
  */
-export function makeBackupFolderName(date: Date, mode: BackupMode): string {
+export function makeBackupFolderName(
+  date: Date,
+  mode: BackupMode,
+  origin: "mobile" | "desktop" = "desktop",
+): string {
   const pad = (value: number, length = 2): string => String(value).padStart(length, "0");
-  const compact = formatDateTimeCompact(date);
-  return `${compact}${pad(date.getMilliseconds(), 3)}_${mode === "full" ? "全量" : "增量"}`;
+  const datePart = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const timePart = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}${pad(date.getMilliseconds(), 3)}`;
+  return `${datePart}_${timePart}_${origin === "mobile" ? "移动端" : "桌面端"}_${mode === "full" ? "全量" : "增量"}`;
 }
 
 export function isBackupFolderName(value: string): boolean {
-  return BACKUP_FOLDER_RE.test(value) || LEGACY_BACKUP_FOLDER_RE.test(value);
+  return BACKUP_FOLDER_RE.test(value) || LEGACY_COMPACT_BACKUP_FOLDER_RE.test(value) || LEGACY_BACKUP_FOLDER_RE.test(value);
 }
 
 export function isSnapshotId(value: string): boolean {

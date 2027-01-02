@@ -65,7 +65,7 @@ describe("timestamped readable backup folders", () => {
     const first = await engine().run("full");
     const firstFolder = first.manifest.backupFolderName;
     expect(firstFolder).toBe(makeBackupFolderName(clock.now, "full"));
-    expect(firstFolder).toMatch(/^\d{17}_全量$/);
+    expect(firstFolder).toMatch(/^\d{4}-\d{2}-\d{2}_\d{9}_桌面端_全量$/);
 
     const published = await materializeReadableBackup(repo, first.manifest, "markdown", { now: () => clock.now });
     expect(published).toMatchObject({ mode: "markdown", folderName: firstFolder, files: 2, uploadedFiles: 2 });

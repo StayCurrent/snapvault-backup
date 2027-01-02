@@ -13,7 +13,7 @@ describe("SnapVault identity and community-marketplace compliance", () => {
     expect(manifest.name).toBe("SnapVault Backup");
     expect(manifest.id).toBe("snapvault-backup");
     expect(manifest.isDesktopOnly).toBe(false);
-    expect(manifest.version).toBe("1.3.14");
+    expect(manifest.version).toBe("1.3.15");
     expect(manifest.author).toBe("StayCurrent");
     expect(manifest.authorUrl).toBe("https://github.com/StayCurrent");
     expect(typeof manifest.description).toBe("string");
@@ -54,7 +54,7 @@ describe("SnapVault identity and community-marketplace compliance", () => {
 
     const packageJson = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8")) as Record<string, unknown>;
     expect(packageJson.name).toBe("snapvault-backup");
-    expect(packageJson.version).toBe("1.3.14");
+    expect(packageJson.version).toBe("1.3.15");
     expect(packageJson.author).toBe("StayCurrent");
     expect(packageJson.funding).toBe("https://afdian.com/a/staycurrent");
     expect(packageJson.license).toBe("MIT");
@@ -98,6 +98,22 @@ describe("SnapVault identity and community-marketplace compliance", () => {
       expect(png.readUInt32BE(20)).toBe(dimension);
       // RGBA PNG: the tile has transparent rounded corners.
       expect(png[25]).toBe(6);
+    }
+  });
+
+  it("documents both desktop and mobile apps and includes the mobile screenshots referenced by README", async () => {
+    const readme = await fs.readFile(path.join(root, "README.md"), "utf8");
+    expect(readme).toContain("桌面端与移动端均可用");
+    expect(readme).toContain("Available on desktop and mobile");
+    expect(readme).toContain("assets/screenshots/mobile-overview.png");
+    expect(readme).toContain("assets/screenshots/mobile-info.png");
+    for (const name of ["mobile-overview.png", "mobile-info.png"]) {
+      const file = path.join(root, "assets", "screenshots", name);
+      expect(await exists(file)).toBe(true);
+      const png = await fs.readFile(file);
+      expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+      expect(png.readUInt32BE(16)).toBeGreaterThanOrEqual(700);
+      expect(png.readUInt32BE(20)).toBeGreaterThanOrEqual(1700);
     }
   });
 
