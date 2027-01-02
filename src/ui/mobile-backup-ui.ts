@@ -142,7 +142,10 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
       refs.title.setText(`${active.planName} · ${phaseLabel(active.phase)}`);
       const parts: string[] = [];
       if (active.total !== undefined && active.total > 0 && active.processed !== undefined) {
-        parts.push(`${active.processed} / ${active.total}`);
+        parts.push(tr(
+          `已处理 ${active.processed} / ${active.total} 个文件`,
+          `${active.processed} / ${active.total} files processed`,
+        ));
       }
       if (active.uploadedObjects !== undefined) {
         parts.push(
@@ -418,8 +421,8 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
           )
         : "";
       new Notice(tr(
-        `“${plan.name}”备份完成：${result.manifest.mode === "full" ? "全量" : "增量"}，共 ${result.manifest.files.length} 个文件；${uploaded}${reused}。`,
-        `“${plan.name}” backup complete: ${result.manifest.mode === "full" ? "full" : "incremental"}, ${result.manifest.files.length} files; ${uploaded}${reused}.`,
+        `“${plan.name}”备份完成：${result.manifest.mode === "full" ? "全量" : "增量"}，已备份 ${result.manifest.files.length} 个文件；${uploaded}${reused}。`,
+        `“${plan.name}” backup complete: ${result.manifest.mode === "full" ? "full" : "incremental"}, ${result.manifest.files.length} file(s) backed up; ${uploaded}${reused}.`,
       ), 9000);
     } catch (error) {
       notifyError(error);

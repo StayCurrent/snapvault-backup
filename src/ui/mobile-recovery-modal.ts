@@ -1,4 +1,4 @@
-import { App, Modal, Notice } from "obsidian";
+import { App, Modal, Notice, setIcon } from "obsidian";
 import { describeError } from "../core/errors";
 import type { BackupPlan } from "../core/types";
 import { localizeText, tr } from "../i18n";
@@ -47,6 +47,16 @@ export class MobileRecoveryPointsModal extends Modal {
       ),
     });
     contentEl.createDiv({ cls: "snapvault-mobile-recovery-target", text: targetLabel(this.plan.target) });
+    if (this.intent === "restore") {
+      const hint = contentEl.createDiv({ cls: "snapvault-mobile-recovery-hint" });
+      setIcon(hint.createSpan({ cls: "snapvault-mobile-recovery-hint-icon" }), "history");
+      hint.createSpan({
+        text: tr(
+          "恢复只还原所选恢复点当时的文件。如果文件是在某次备份后删除的，请选择删除之前创建的恢复点；删除后的较新恢复点不会包含它。可展开每个恢复点的“文件变化”查看新增与删除的文件。",
+          "Restore reproduces only the files present at the chosen recovery point. If a file was deleted after a backup, choose a point created before the deletion; a newer point made after the deletion will not contain it. Expand “File changes” on a point to see files it added or removed.",
+        ),
+      });
+    }
 
     const toolbar = contentEl.createDiv({ cls: "snapvault-mobile-recovery-toolbar" });
     this.refreshButton = toolbar.createEl("button", { cls: "snapvault-btn is-secondary", text: tr("刷新", "Refresh") });
@@ -121,10 +131,39 @@ export class MobileRecoveryPointsModal extends Modal {
           `${point.fileCount} files · ${formatBytes(point.totalBytes)} · ${point.id.slice(0, 8)}…`,
         ),
       });
+      card.createDiv({
+        cls: "snapvault-mobile-recovery-device",
+        text: tr(`来源设备：${point.deviceName}`, `Source device: ${point.deviceName}`),
+      });
       if (point.backupFolderName) {
         card.createDiv({
           cls: "snapvault-mobile-recovery-folder",
           text: tr(`可读备份文件夹：${point.backupFolderName}`, `Readable backup folder: ${point.backupFolderName}`),
+        });
+      }
+      if (point.addedFiles.length > 0 || point.deletedFiles.length > 0) {
+        const changes = card.createEl("details", { cls: "snapvault-mobile-recovery-changes" });
+        changes.createEl("summary", {
+          text: tr(
+            `查看文件变化（新增 ${point.addedFiles.length} · 删除 ${point.deletedFiles.length}）`,
+            `View file changes (${point.addedFiles.length} added, ${point.deletedFiles.length} deleted)`,
+          ),
+        });
+        let rendered = false;
+        changes.addEventListener("toggle", () => {
+          if (!changes.open || rendered) return;
+          rendered = true;
+          const lines = [
+            ...point.addedFiles.map((path) => `+ ${path}`),
+            ...point.deletedFiles.map((path) => `- ${path}`),
+          ];
+          changes.createDiv({
+            cls: "snapvault-mobile-recovery-change-list",
+            text: tr(
+              `相对上一个可用恢复点：\n${lines.join("\n")}`,
+              `Compared with the previous available recovery point:\n${lines.join("\n")}`,
+            ),
+          });
         });
       }
 
@@ -190,7 +229,10 @@ export class MobileRecoveryPointsModal extends Modal {
   private async restore(point: MobileRecoveryPoint): Promise<void> {
     try {
       const result = await this.controller.restoreRecoveryPoint(this.plan.id, point.id, point.backupSetId);
-      new Notice(tr(`已恢复到当前知识库的新文件夹：${result.destination}`, `Restored into a new folder in this vault: ${result.destination}`), 10000);
+      new Notice(tr(
+        `已从 ${formatDateTime(point.createdAt)} 的恢复点恢复 ${result.restoredFiles} 个文件到当前知识库的新文件夹：${result.destination}`,
+        `Restored ${result.restoredFiles} file(s) from the recovery point at ${formatDateTime(point.createdAt)} into a new folder in this vault: ${result.destination}`,
+      ), 10000);
     } catch (error) {
       new Notice(`SnapVault Backup：${localizeText(describeError(error))}`, 10000);
     }

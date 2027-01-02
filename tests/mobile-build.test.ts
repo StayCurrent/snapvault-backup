@@ -139,7 +139,8 @@ describe("desktop/mobile single-file distribution", () => {
     expect(ui).toContain('tr("没有新增对象需要上传", "no new objects needed uploading")');
     expect(ui).toContain("复用已有内容 ${active.reusedObjects} 个文件");
     expect(ui).toContain("复用已有内容 ${result.runStats.reusedObjects} 个文件");
-    expect(ui).toContain("共 ${result.manifest.files.length} 个文件");
+    expect(ui).toContain("已备份 ${result.manifest.files.length} 个文件");
+    expect(ui).toContain("已处理 ${active.processed} / ${active.total} 个文件");
     expect(ui).toContain("file(s) reused from existing backup data");
 
     const errorPosition = ui.indexOf('const errorEl = contentEl.createEl("p", { cls: "snapvault-mobile-error" })');
@@ -169,6 +170,11 @@ describe("desktop/mobile single-file distribution", () => {
     expect(modal).toContain("this.controller.restoreRecoveryPoint(this.plan.id, point.id, point.backupSetId)");
     expect(modal).toContain('title: tr("确认从备份恢复", "Confirm restore from backup")');
     expect(modal).toContain('confirmLabel: tr("开始恢复", "Start restore")');
+    expect(modal).toContain("删除之前创建的恢复点");
+    expect(modal).toContain('point.addedFiles.length > 0 || point.deletedFiles.length > 0');
+    expect(modal).toContain("查看文件变化（新增 ${point.addedFiles.length} · 删除 ${point.deletedFiles.length}）");
+    expect(modal).toContain("相对上一个可用恢复点");
+    expect(modal).toContain("恢复 ${result.restoredFiles} 个文件");
     const css = await fs.readFile(path.join(root, "styles.css"), "utf8");
     for (const cls of [
       ".snapvault-mobile-version-tag",
@@ -181,6 +187,10 @@ describe("desktop/mobile single-file distribution", () => {
       ".snapvault-mobile-editor-group",
       ".snapvault-mobile-editor-actions",
       ".snapvault-mobile-recovery-card",
+      ".snapvault-mobile-recovery-hint",
+      ".snapvault-mobile-recovery-device",
+      ".snapvault-mobile-recovery-changes",
+      ".snapvault-mobile-recovery-change-list",
       ".snapvault-mobile-info-card",
       ".snapvault-mobile-sponsor",
     ]) {

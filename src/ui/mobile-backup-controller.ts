@@ -49,6 +49,9 @@ export interface MobileRecoveryPoint {
   totalBytes: number;
   backupSetId: string;
   backupFolderName?: string;
+  deviceName: string;
+  addedFiles: string[];
+  deletedFiles: string[];
 }
 
 function restoreFolderName(now: Date, snapshotId: string): string {
@@ -488,18 +491,33 @@ export class MobileBackupController {
     const load = async (backupSetId: string): Promise<MobileRecoveryPoint[]> => {
       const repository = new BackupRepository(target, backupSetId);
       const snapshots = await repository.getAllSnapshots();
-      return snapshots.map((snapshot) => ({
-        id: snapshot.id,
-        createdAt: snapshot.createdAt,
-        mode: snapshot.mode,
-        fileCount: snapshot.files.length,
-        totalBytes: snapshot.totalBytes,
-        backupSetId,
-        ...(snapshot.backupFolderName ? { backupFolderName: snapshot.backupFolderName } : {}),
-      }));
+      const ordered = [...snapshots].sort((a, b) => {
+        if (a.createdAt === b.createdAt) return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+        return a.createdAt < b.createdAt ? -1 : 1;
+      });
+      const points: MobileRecoveryPoint[] = [];
+      let previous: SnapshotManifest | undefined;
+      for (const snapshot of ordered) {
+        const previousPaths = new Set((previous?.files ?? []).map((file) => file.path));
+        const currentPaths = new Set(snapshot.files.map((file) => file.path));
+        points.push({
+          id: snapshot.id,
+          createdAt: snapshot.createdAt,
+          mode: snapshot.mode,
+          fileCount: snapshot.files.length,
+          totalBytes: snapshot.totalBytes,
+          backupSetId,
+          deviceName: snapshot.deviceName,
+          addedFiles: [...currentPaths].filter((path) => !previousPaths.has(path)).sort(),
+          deletedFiles: [...previousPaths].filter((path) => !currentPaths.has(path)).sort(),
+          ...(snapshot.backupFolderName ? { backupFolderName: snapshot.backupFolderName } : {}),
+        });
+        previous = snapshot;
+      }
+      return points;
     };
     let points = await load(ownSetId);
-    if (points.length === 0) {
+    try {
       const discovered = await discoverBackupSets(target);
       for (const set of discovered.sets) {
         if (set.marker.backupSetId === ownSetId) continue;
@@ -509,6 +527,9 @@ export class MobileBackupController {
           // Keep showing other readable backup sets.
         }
       }
+    } catch {
+      // The current plan's own recovery points remain usable if discovery of
+      // other backup sets fails on this network request.
     }
     return points.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
   }

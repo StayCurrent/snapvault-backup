@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.14 — 2027-01-02 (SnapVault Backup)
+
+- **File counts in the primary messages:** the mobile live status now labels its counter “已处理 X / Y 个文件 / X / Y files processed”, and the backup completion notice leads with “已备份 N 个文件 / N file(s) backed up” using the committed snapshot's manifest. Uploaded objects and reused files remain secondary details, so the number of backed-up files is always explicit.
+- **Restore result reports its count:** the success notice after a mobile restore now states how many files were restored and which recovery point time supplied them, together with the new folder destination.
+- **Choosing the right recovery point:** the restore dialog now explains that restore reproduces only the chosen time point. If a file was deleted after an earlier backup, the user must choose a point created before that deletion; a newer point made after the deletion correctly does not contain it. Each recovery point now shows its source device and can expand a “文件变化 / File changes” list of files added or deleted relative to the previous available recovery point. This makes a newly backed-up file visible in the earlier point and visible as deleted in the later point.
+- **Always list all backup sets:** `listRecoveryPoints` previously scanned other backup sets only when the current plan had zero local points. Because of that, recovery points created by another phone, install or backup series could be hidden whenever the current plan already had points of its own. It now always discovers readable backup sets and merges their points, sorted by creation time. Restoring a point from another set through the current plan is covered by a regression test.
+- **Restore behaviour:** no merge or resurrection is performed. Restore remains point-in-time and still creates a new folder without overwriting current notes. The deleted-file recovery path is covered by a regression test: a new file enters an incremental point, is deleted from the live vault, a later incremental point records the deletion, restoring the earlier point brings the file back, and restoring the later point does not.
+- **Tests:** 20 test files / 110 tests pass; typecheck and production build pass. Published as GitHub Release 1.3.14 on 2027-01-02; the 1.3.13 Release entry was removed while its Git tag was retained.
+
 ## 1.3.13 — 2027-01-02 (SnapVault Backup)
 
 - **Clearer upload progress wording:** mobile no longer displays the ambiguous “已上传 0 个对象 / 0 object(s) uploaded” during common incremental runs. The live status panel and the completion notice now say “没有新增对象需要上传 / no new objects needed uploading” when no new content objects were uploaded, and add “复用已有内容 N 个文件 / N file(s) reused from existing backup data” when files reused content already at the target. When new objects are uploaded, the label is “新增上传 N 个对象 / N new object(s) uploaded”; uploaded bytes are labelled “新增数据 / new data”.

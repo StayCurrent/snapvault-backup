@@ -36,7 +36,7 @@ function makeApp(adapter: FakeVaultAdapter): TestApp {
 function makePlugin(app: TestApp): Plugin {
   return {
     app,
-    manifest: { id: "snapvault-backup", version: "1.3.13" },
+    manifest: { id: "snapvault-backup", version: "1.3.14" },
   } as unknown as Plugin;
 }
 
@@ -259,6 +259,85 @@ describe("MobileBackupController", () => {
     expect(restored.snapshotId).toBe(backupA.manifest.id);
     expect(adapter.fileText(`${restored.destination}/Note.md`)).toBe("first version");
     expect(adapter.fileText(`${restored.destination}/folder/Sub.md`)).toBe("sub note");
+  });
+
+  it("restores a newly backed-up file that was deleted before a later snapshot", async () => {
+    const controller = makeController(app, storage, targetRoot);
+    const plan = makePlan();
+    await controller.savePlan(plan, CREDENTIAL);
+
+    const initial = await controller.runBackup(plan.id, "full");
+    expect(initial.manifest.files.map((file) => file.path)).not.toContain("New note.md");
+
+    adapter.writeFile("New note.md", "new note content");
+    const withNewFile = await controller.runBackup(plan.id, "incremental");
+    expect(withNewFile.manifest.files.map((file) => file.path)).toContain("New note.md");
+
+    adapter.deleteFile("New note.md");
+    const afterDeletion = await controller.runBackup(plan.id, "incremental");
+    expect(afterDeletion.manifest.files.map((file) => file.path)).not.toContain("New note.md");
+
+    const points = await controller.listRecoveryPoints(plan.id);
+    expect(points.map((point) => point.id)).toEqual([
+      afterDeletion.manifest.id,
+      withNewFile.manifest.id,
+      initial.manifest.id,
+    ]);
+    expect(points.find((point) => point.id === withNewFile.manifest.id)).toMatchObject({
+      deviceName: controller.state.deviceName,
+      addedFiles: ["New note.md"],
+      deletedFiles: [],
+    });
+    expect(points.find((point) => point.id === afterDeletion.manifest.id)?.deletedFiles).toContain("New note.md");
+
+    const restoredWithFile = await controller.restoreRecoveryPoint(
+      plan.id,
+      withNewFile.manifest.id,
+      withNewFile.manifest.backupSetId,
+    );
+    expect(restoredWithFile.restoredFiles).toBe(3);
+    expect(adapter.fileText(`${restoredWithFile.destination}/New note.md`)).toBe("new note content");
+    expect(adapter.hasFile("New note.md")).toBe(false);
+
+    const restoredAfterDeletion = await controller.restoreRecoveryPoint(
+      plan.id,
+      afterDeletion.manifest.id,
+      afterDeletion.manifest.backupSetId,
+    );
+    expect(restoredAfterDeletion.restoredFiles).toBe(2);
+    expect(adapter.hasFile(`${restoredAfterDeletion.destination}/New note.md`)).toBe(false);
+  });
+
+  it("lists and restores recovery points from other backup sets even when the current plan has its own points", async () => {
+    const controllerA = makeController(app, storage, targetRoot);
+    const planA = makePlan("This phone");
+    await controllerA.savePlan(planA, CREDENTIAL);
+    await controllerA.runBackup(planA.id, "full");
+
+    const storageB = new MemoryStorage();
+    const controllerB = makeController(app, storageB, targetRoot, "mobile-test-b");
+    const planB = makePlan("Other phone");
+    await controllerB.savePlan(planB, CREDENTIAL);
+    adapter.writeFile("Other device.md", "from the other device");
+    const otherBackup = await controllerB.runBackup(planB.id, "full");
+
+    const points = await controllerA.listRecoveryPoints(planA.id);
+    expect(points).toHaveLength(2);
+    const otherPoint = points.find((point) => point.backupSetId === otherBackup.manifest.backupSetId);
+    expect(otherPoint).toMatchObject({
+      id: otherBackup.manifest.id,
+      deviceName: controllerB.state.deviceName,
+      fileCount: 3,
+    });
+    expect(otherPoint?.addedFiles).toContain("Other device.md");
+
+    const restored = await controllerA.restoreRecoveryPoint(
+      planA.id,
+      otherPoint!.id,
+      otherPoint!.backupSetId,
+    );
+    expect(restored.restoredFiles).toBe(3);
+    expect(adapter.fileText(`${restored.destination}/Other device.md`)).toBe("from the other device");
   });
 
   it("runs due plans from the scheduler and skips paused plans", async () => {
