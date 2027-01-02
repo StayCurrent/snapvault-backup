@@ -34,7 +34,7 @@ export class MobileRecoveryPointsModal extends Modal {
     this.modalEl.addClass("snapvault-mobile-recovery-modal");
     this.titleEl.setText(
       this.intent === "restore"
-        ? tr("从恢复点恢复", "Restore from recovery point")
+        ? tr("从备份恢复", "Restore from backup")
         : tr("验证恢复点", "Verify recovery points"),
     );
     const { contentEl } = this;
@@ -42,8 +42,8 @@ export class MobileRecoveryPointsModal extends Modal {
     contentEl.createEl("p", {
       cls: "snapvault-modal-intro",
       text: tr(
-        "恢复点保存在云端。验证只会下载回读校验，不会修改知识库；恢复会先确认，并写入知识库中的新文件夹。",
-        "Recovery points live in cloud storage. Verification only downloads and checks data without changing the vault; restore asks for confirmation and writes to a new folder in the vault.",
+        "恢复点保存在云端。验证只会下载回读校验，不会修改知识库；“从备份恢复”会先确认，并把内容写入当前知识库内的新文件夹。",
+        "Recovery points live in cloud storage. Verification only downloads and checks data without changing the vault; Restore from backup asks for confirmation and writes to a new folder inside the current vault.",
       ),
     });
     contentEl.createDiv({ cls: "snapvault-mobile-recovery-target", text: targetLabel(this.plan.target) });
@@ -71,7 +71,7 @@ export class MobileRecoveryPointsModal extends Modal {
   }
 
   private async load(): Promise<void> {
-    if (this.loadBusy) return;
+    if (this.loadBusy || this.actionBusy) return;
     this.loadBusy = true;
     this.refreshButton.disabled = true;
     this.actionBusy = false;
@@ -147,6 +147,7 @@ export class MobileRecoveryPointsModal extends Modal {
   private async verify(point: MobileRecoveryPoint): Promise<void> {
     if (this.actionBusy) return;
     this.actionBusy = true;
+    this.refreshButton.disabled = true;
     this.renderPoints();
     this.setStatus(tr(`正在验证 ${formatDateTime(point.createdAt)} 的恢复点…`, `Verifying the recovery point from ${formatDateTime(point.createdAt)}…`), "info");
     try {
@@ -164,6 +165,7 @@ export class MobileRecoveryPointsModal extends Modal {
       this.setStatus(localizeText(describeError(error)), "error");
     } finally {
       this.actionBusy = false;
+      this.refreshButton.disabled = false;
       this.renderPoints();
     }
   }
@@ -175,7 +177,7 @@ export class MobileRecoveryPointsModal extends Modal {
       `Restore ${point.fileCount} file(s) (${formatBytes(point.totalBytes)}) from the recovery point at ${formatDateTime(point.createdAt)}.\n\nFiles are downloaded and verified in a staging area first, then written to a new folder inside this vault. Existing notes are not overwritten or modified. Keep Obsidian open during the restore.\n\nRestore this recovery point?`,
     );
     new ConfirmModal(this.app, {
-      title: tr("确认恢复", "Confirm restore"),
+      title: tr("确认从备份恢复", "Confirm restore from backup"),
       message,
       confirmLabel: tr("开始恢复", "Start restore"),
       onConfirm: () => {

@@ -1,6 +1,17 @@
 # Changelog
 
-## 1.3.11 — 2027-01-02 (SnapVault Backup；开发完成，待发布)
+## 1.3.12 — 2027-01-02 (SnapVault Backup；开发完成，待发布)
+
+- **Live mobile status area:** the mobile settings page now has a status panel that stays visible above the plans. While a backup, verification or restore runs, it shows the plan name, phase, processed/total files, uploaded objects and bytes, current path and a progress bar. While idle it summarises enabled plans, the latest success, unfinished attempts and plans with errors. Progress is painted in place, so per-file upload events no longer rebuild the whole settings page or every plan card.
+- **Flatter backup-plan cards:** plan entries no longer use the heavy raised-card shadow. They now use a low-contrast background, subtle border and smaller corner radius, so the plan list sits inside the page instead of protruding from it.
+- **Delete requires entering Edit:** the destructive Delete action was removed from each plan card's primary/manage action row. It now appears only in the footer of the Edit plan dialog (only for an existing plan), still behind a danger confirmation that explains that saved cloud backups and readable folders are kept while local credentials are cleared.
+- **One restore vocabulary:** “恢复到知识库 / Restore into vault” has been replaced by “从备份恢复… / Restore from backup…”. The recovery-point dialog and its confirmation now use the same “从备份恢复 / Restore from backup” wording as desktop.
+- **Desktop-aligned explanatory content:** mobile now shows the same disclaimer, backup-and-restore explanation, data/credential privacy notes and optional Afdian support card as desktop. The explanatory cards explicitly state that mobile supports only Alibaba Cloud OSS and S3-compatible storage (no local folders/NAS), and the page points users who need end-to-end encrypted multi-device sync to the SnapVault Sync plugin.
+- **Tag-style identifiers:** the loaded version is shown as a compact tag chip with a tag icon, and OSS / S3 targets use the same tag treatment instead of an undifferentiated badge. The target tag still names the bucket/prefix/region beside it.
+- **Recovery-point polish:** refresh is ignored while a per-point verification is running, preventing the list from being reloaded mid-action.
+- **Tests:** 20 test files / 108 tests pass; typecheck and production build pass. Added coverage for live backup/verification/restore progress and updated the static UI assertions. This 1.3.12 candidate has not been pushed or published; 1.3.11 remains the latest GitHub release.
+
+## 1.3.11 — 2027-01-02 (SnapVault Backup)
 
 - **Mobile interface refresh:** the page heading now carries the version and the always-visible `简体中文 / English` switch in one compact header. After a plan exists, the large full-width “New backup plan” call-to-action is no longer pinned at the top; the action moves below the plan cards, while an empty-state card still offers it prominently.
 - **Grouped, compact plan editor:** plan name, object-storage connection settings and backup/schedule/retention settings are separated into visual groups. The connection group is expanded for new plans and collapsed for existing plans; the backup group has a native heading and the action row is a sticky, compact footer. Native `Setting` rows remain in use for the connection toggle and all inputs.
@@ -8,7 +19,7 @@
 - **Recovery-point center:** the old “Verify” action is now “验证恢复点 / Verify recovery points”. It opens a modal that lists cloud recovery points (time, full/incremental mode, file count, size, readable folder when present, and last verification result), with per-point Verify and Restore actions. Recovery points can now be verified and restored individually through new controller methods.
 - **Dismissible error alerts and clearer labelling:** a failed backup is shown as a titled red alert with a close button; dismissing it hides that specific error while leaving the incomplete-backup safety warning. Starting a new backup attempt clears the previous error immediately. The error text now includes the failing HTTP method and underlying exception.
 - **Transient DNS/network retry:** the mobile transport retries DNS failures such as `UnknownHostException / Unable to resolve host / No address associated with hostname` with 800 ms, 2 s and 4 s backoff; read-only GET/HEAD requests also retry generic network failures. The screenshot's error was a DNS resolution failure for the correct OSS endpoint, not a credential or configuration error. A full-only plan now forces a full run when “Back up now” is pressed.
-- **Tests:** 20 test files / 107 tests pass; typecheck and production build pass. Added transport retry tests, recovery-point verification/restore coverage and static UI assertions. Not yet published; 1.3.10 remains the latest GitHub release.
+- **Tests:** 20 test files / 107 tests pass; typecheck and production build pass. Added transport retry tests, recovery-point verification/restore coverage and static UI assertions. Published as GitHub Release 1.3.11 on 2027-01-02; the 1.3.10 Release entry was removed while its Git tag was retained.
 
 ## 1.3.10 — 2027-01-01 (SnapVault Backup)
 

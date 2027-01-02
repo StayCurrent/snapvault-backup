@@ -36,7 +36,7 @@ function makeApp(adapter: FakeVaultAdapter): TestApp {
 function makePlugin(app: TestApp): Plugin {
   return {
     app,
-    manifest: { id: "snapvault-backup", version: "1.3.11" },
+    manifest: { id: "snapvault-backup", version: "1.3.12" },
   } as unknown as Plugin;
 }
 
@@ -180,6 +180,47 @@ describe("MobileBackupController", () => {
     };
     expect(persisted.runtime[plan.id]?.activeBackup).toBeUndefined();
     expect(persisted.runtime[plan.id]?.lastIncompleteReason).toBe("interrupted");
+  });
+
+  it("reports live progress for backup, verification and restore", async () => {
+    const controller = makeController(app, storage, targetRoot);
+    const plan = makePlan();
+    await controller.savePlan(plan, CREDENTIAL);
+
+    const observed: Array<{
+      phase: string;
+      processed?: number;
+      total?: number;
+      uploadedObjects?: number;
+    }> = [];
+    controller.onProgress = () => {
+      const task = controller.activeTask;
+      if (!task) return;
+      observed.push({
+        phase: task.phase,
+        processed: task.processed,
+        total: task.total,
+        uploadedObjects: task.uploadedObjects,
+      });
+    };
+
+    const backup = await controller.runBackup(plan.id, "full");
+    expect(observed.some((entry) => entry.phase === "scanning" && entry.processed === 2 && entry.total === 2)).toBe(true);
+    expect(observed.some((entry) => entry.phase === "uploading" && entry.processed !== undefined && entry.total === 2)).toBe(true);
+    expect(observed.some((entry) => entry.uploadedObjects === 2)).toBe(true);
+    expect(controller.activeTask).toBeNull();
+
+    observed.length = 0;
+    const verification = await controller.verifyRecoveryPoint(plan.id, backup.manifest.id, backup.manifest.backupSetId);
+    expect(verification.ok).toBe(true);
+    expect(observed.some((entry) => entry.phase === "verifying" && entry.processed === 2 && entry.total === 2)).toBe(true);
+    expect(controller.activeTask).toBeNull();
+
+    observed.length = 0;
+    const restored = await controller.restoreRecoveryPoint(plan.id, backup.manifest.id, backup.manifest.backupSetId);
+    expect(restored.restoredFiles).toBe(2);
+    expect(observed.some((entry) => entry.phase === "restoring" && entry.processed === 2 && entry.total === 2)).toBe(true);
+    expect(controller.activeTask).toBeNull();
   });
 
   it("discovers existing backup sets from a new device for verify and restore", async () => {

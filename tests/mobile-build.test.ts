@@ -105,7 +105,9 @@ describe("desktop/mobile single-file distribution", () => {
     expect(ui).toContain('button.buttonEl.setAttribute("aria-expanded", String(connectionExpanded))');
     expect(ui).toContain('button.buttonEl.setAttribute("aria-controls", connectionBody.id)');
     expect(ui).toContain('button.setButtonText(connectionExpanded ? tr("收起", "Collapse") : tr("展开", "Expand"));');
-    expect(ui).toContain('const languageSwitch = heading.controlEl.createDiv({ cls: "snapvault-mobile-language-switch" });');
+    expect(ui).toContain('const headerMeta = heading.controlEl.createDiv({ cls: "snapvault-mobile-header-meta" });');
+    expect(ui).toContain('const languageSwitch = headerMeta.createDiv({ cls: "snapvault-mobile-language-switch" });');
+    expect(ui).toContain('versionTag.createSpan({ text: `v${version}` });');
     expect(ui).toContain('"aria-pressed": String(active)');
     expect(ui).toContain("if (this.controller.language === option.value) return;");
     expect(ui).toContain("this.controller.savedCredential(this.existing.id)");
@@ -125,6 +127,15 @@ describe("desktop/mobile single-file distribution", () => {
     expect(ui).toContain('tr("验证恢复点", "Verify recovery points")');
     expect(ui).toContain("this.controller.dismissError(plan.id, errorKey)");
     expect(ui).toContain('const addWrap = planSection.createDiv({ cls: "snapvault-mobile-add-plan" });');
+    expect(ui).toContain("this.renderStatusArea(page);");
+    expect(ui).toContain("controller.onProgress = () => {");
+    expect(ui).not.toContain('addAction(manage, tr("删除", "Delete")');
+    expect(ui).toContain('cls: "snapvault-btn is-danger snapvault-mobile-editor-delete"');
+    expect(ui).toContain('addAction(secondary, tr("从备份恢复…", "Restore from backup…"), "secondary"');
+    expect(ui).toContain('setIcon(targetTagEl.createSpan({ cls: "snapvault-mobile-tag-icon" }), "tag");');
+    expect(ui).toContain("SnapVault Sync 插件。");
+    expect(ui).toContain("SnapVault Sync plugin.");
+    expect(ui).toContain('new Setting(about).setName(tr("说明", "About")).setHeading()');
 
     const errorPosition = ui.indexOf('const errorEl = contentEl.createEl("p", { cls: "snapvault-mobile-error" })');
     const gracePosition = ui.indexOf('numberSetting(backupGroup, tr("回收宽限天数"');
@@ -151,16 +162,22 @@ describe("desktop/mobile single-file distribution", () => {
     expect(modal).toContain("this.controller.listRecoveryPoints(this.plan.id)");
     expect(modal).toContain("this.controller.verifyRecoveryPoint(this.plan.id, point.id, point.backupSetId)");
     expect(modal).toContain("this.controller.restoreRecoveryPoint(this.plan.id, point.id, point.backupSetId)");
-    expect(modal).toContain('title: tr("确认恢复", "Confirm restore")');
+    expect(modal).toContain('title: tr("确认从备份恢复", "Confirm restore from backup")');
     expect(modal).toContain('confirmLabel: tr("开始恢复", "Start restore")');
     const css = await fs.readFile(path.join(root, "styles.css"), "utf8");
     for (const cls of [
+      ".snapvault-mobile-version-tag",
+      ".snapvault-mobile-target-tag",
+      ".snapvault-mobile-status",
+      ".snapvault-mobile-progress-fill",
       ".snapvault-mobile-section-head",
       ".snapvault-mobile-card-actions",
       ".snapvault-mobile-alert-close",
       ".snapvault-mobile-editor-group",
       ".snapvault-mobile-editor-actions",
       ".snapvault-mobile-recovery-card",
+      ".snapvault-mobile-info-card",
+      ".snapvault-mobile-sponsor",
     ]) {
       expect(css).toContain(cls);
     }

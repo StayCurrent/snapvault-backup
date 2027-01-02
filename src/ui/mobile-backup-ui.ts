@@ -11,13 +11,17 @@ import { ConfirmModal } from "./confirm-modal";
 import { MobileBackupController } from "./mobile-backup-controller";
 import { MobileRecoveryPointsModal, type MobileRecoveryIntent } from "./mobile-recovery-modal";
 import { SNAPVAULT_ICON_ID, SNAPVAULT_ICON_SVG } from "./logo";
-import { cleanupLine, formatDateTime, phaseLabel, readableModeLabel, readableSummary, scheduleSummary, targetLabel, verificationLine } from "./format";
+import { cleanupLine, formatBytes, formatDateTime, phaseLabel, readableModeLabel, readableSummary, scheduleSummary, targetLabel, verificationLine } from "./format";
 
 function notifyError(error: unknown): void {
   new Notice(`SnapVault Backup：${localizeText(describeError(error))}`, 10000);
 }
 
 export class MobileBackupSettingsTab extends PluginSettingTab {
+  private liveStatus:
+    | { badge: HTMLElement; title: HTMLElement; detail: HTMLElement; progress: HTMLElement; fill: HTMLElement }
+    | undefined;
+
   constructor(app: App, private readonly plugin: Plugin, private readonly controller: MobileBackupController) {
     super(app, plugin);
   }
@@ -28,12 +32,15 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
     containerEl.addClass("snapvault-settings", "snapvault-mobile-settings");
     const page = containerEl.createDiv({ cls: "snapvault-mobile-page" });
     const version = (this.plugin.manifest as { version?: string } | undefined)?.version;
-    const headingText = version
-      ? `${tr("备份概览", "Backup overview")} · v${version}`
-      : tr("备份概览", "Backup overview");
-    const heading = new Setting(page).setName(headingText).setHeading();
+    const heading = new Setting(page).setName(tr("备份概览", "Backup overview")).setHeading();
     heading.settingEl.addClass("snapvault-mobile-heading");
-    const languageSwitch = heading.controlEl.createDiv({ cls: "snapvault-mobile-language-switch" });
+    const headerMeta = heading.controlEl.createDiv({ cls: "snapvault-mobile-header-meta" });
+    if (version) {
+      const versionTag = headerMeta.createSpan({ cls: "snapvault-mobile-version-tag" });
+      setIcon(versionTag.createSpan({ cls: "snapvault-mobile-tag-icon" }), "tag");
+      versionTag.createSpan({ text: `v${version}` });
+    }
+    const languageSwitch = headerMeta.createDiv({ cls: "snapvault-mobile-language-switch" });
     languageSwitch.setAttribute("role", "group");
     languageSwitch.setAttribute("aria-label", tr("界面语言", "Language"));
     for (const option of [
@@ -54,8 +61,15 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
     page.createEl("p", {
       cls: "snapvault-mobile-lead",
       text: tr(
-        "仅备份到阿里云 OSS 或 S3；仅在 Obsidian 打开时运行。",
-        "Back up to Alibaba Cloud OSS or S3; runs only while Obsidian is open.",
+        "为知识库创建定时备份、历史恢复点和可读备份文件夹。移动端仅支持阿里云 OSS 与 S3 兼容对象存储。",
+        "Create scheduled backups, historical recovery points and readable backup folders for your vault. Mobile supports only Alibaba Cloud OSS and S3-compatible storage.",
+      ),
+    });
+    page.createEl("p", {
+      cls: "snapvault-mobile-companion",
+      text: tr(
+        "SnapVault Backup 专注于定时备份与历史恢复点；如果你需要端到端加密的多设备同步，请使用 SnapVault Sync 插件。",
+        "SnapVault Backup focuses on scheduled backups and historical recovery points. For end-to-end encrypted multi-device sync, use the SnapVault Sync plugin.",
       ),
     });
 
@@ -65,10 +79,18 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
       setIcon(warning.createSpan({ cls: "snapvault-mobile-warning-icon" }), "triangle-alert");
       warning.createSpan({ text: tr(`检测到 ${incompleteCount} 次未完成的备份。请验证恢复点或重新执行备份。`, `${incompleteCount} unfinished backup attempt(s) detected. Verify or run another backup soon.`) });
     }
+    this.renderStatusArea(page);
     const planSection = page.createDiv({ cls: "snapvault-mobile-section" });
     const sectionHead = planSection.createDiv({ cls: "snapvault-mobile-section-head" });
     sectionHead.createEl("strong", { cls: "snapvault-mobile-section-title", text: tr("备份计划", "Backup plans") });
     sectionHead.createSpan({ cls: "snapvault-mobile-count", text: String(this.controller.state.plans.length) });
+    planSection.createEl("p", {
+      cls: "snapvault-mobile-section-desc",
+      text: tr(
+        "每个计划独立保存定时规则、保留策略、凭据和备份历史。",
+        "Each plan keeps its own schedule, retention, credentials and backup history.",
+      ),
+    });
     const openEditor = (plan?: BackupPlan): void => {
       new MobilePlanEditorModal(this.app, this.controller, () => this.display(), plan).open();
     };
@@ -81,12 +103,188 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
       });
       const create = empty.createEl("button", { cls: "snapvault-btn is-primary", text: tr("新建备份计划", "New backup plan") });
       create.addEventListener("click", () => openEditor());
+    } else {
+      for (const plan of this.controller.state.plans) this.renderPlan(planSection, plan);
+      const addWrap = planSection.createDiv({ cls: "snapvault-mobile-add-plan" });
+      const addButton = addWrap.createEl("button", { cls: "snapvault-btn is-secondary", text: tr("＋ 新建备份计划", "＋ New backup plan") });
+      addButton.addEventListener("click", () => openEditor());
+    }
+    this.renderInformation(page);
+    this.refreshStatus();
+  }
+
+  private renderStatusArea(page: HTMLElement): void {
+    const box = page.createDiv({ cls: "snapvault-mobile-status" });
+    const head = box.createDiv({ cls: "snapvault-mobile-status-head" });
+    const icon = head.createSpan({ cls: "snapvault-mobile-status-icon" });
+    setIcon(icon, "activity");
+    head.createSpan({ cls: "snapvault-mobile-status-title", text: tr("运行状态", "Status") });
+    const badge = head.createSpan({ cls: "snapvault-mobile-status-badge" });
+    const title = box.createDiv({ cls: "snapvault-mobile-status-task" });
+    const detail = box.createDiv({ cls: "snapvault-mobile-status-detail" });
+    const progress = box.createDiv({
+      cls: "snapvault-mobile-progress",
+      attr: { role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "0" },
+    });
+    const fill = progress.createDiv({ cls: "snapvault-mobile-progress-fill" });
+    this.liveStatus = { badge, title, detail, progress, fill };
+  }
+
+  /** Update only the live status panel, so per-file progress does not rebuild the page. */
+  refreshStatus(): void {
+    const refs = this.liveStatus;
+    if (!refs) return;
+    const active = this.controller.activeTask;
+    refs.badge.removeClass("is-active", "is-ok", "is-warning", "is-error");
+    if (active) {
+      refs.badge.setText(tr("进行中", "Running"));
+      refs.badge.addClass("is-active");
+      refs.title.setText(`${active.planName} · ${phaseLabel(active.phase)}`);
+      const parts: string[] = [];
+      if (active.total !== undefined && active.total > 0 && active.processed !== undefined) {
+        parts.push(`${active.processed} / ${active.total}`);
+      }
+      if (active.uploadedObjects !== undefined) {
+        parts.push(tr(`已上传 ${active.uploadedObjects} 个对象`, `${active.uploadedObjects} object(s) uploaded`));
+      }
+      if (active.uploadedBytes !== undefined && active.uploadedBytes > 0) {
+        parts.push(formatBytes(active.uploadedBytes));
+      }
+      if (active.currentPath) parts.push(active.currentPath);
+      refs.detail.setText(parts.length > 0 ? parts.join(" · ") : tr("请保持 Obsidian 在前台。", "Keep Obsidian in the foreground."));
+      const hasProgress = active.total !== undefined && active.total > 0 && active.processed !== undefined;
+      const percent = hasProgress ? Math.max(0, Math.min(100, Math.round((active.processed! / active.total!) * 100))) : 0;
+      refs.progress.toggleClass("is-hidden", !hasProgress);
+      refs.progress.setAttribute("aria-valuenow", String(percent));
+      refs.fill.style.width = `${percent}%`;
       return;
     }
-    for (const plan of this.controller.state.plans) this.renderPlan(planSection, plan);
-    const addWrap = planSection.createDiv({ cls: "snapvault-mobile-add-plan" });
-    const addButton = addWrap.createEl("button", { cls: "snapvault-btn is-secondary", text: tr("＋ 新建备份计划", "＋ New backup plan") });
-    addButton.addEventListener("click", () => openEditor());
+
+    const plans = this.controller.state.plans;
+    const runtimes = Object.values(this.controller.state.runtime);
+    const enabled = plans.filter((plan) => plan.enabled).length;
+    const incomplete = runtimes.filter((runtime) => runtime.lastIncompleteAt).length;
+    const errored = runtimes.filter((runtime) => runtime.lastError).length;
+    const latest = runtimes
+      .map((runtime) => runtime.lastSuccessAt)
+      .filter((value): value is string => typeof value === "string" && value.length > 0)
+      .sort()
+      .pop();
+    refs.badge.setText(incomplete > 0 || errored > 0 ? tr("需要注意", "Attention") : tr("空闲", "Idle"));
+    refs.badge.addClass(incomplete > 0 || errored > 0 ? "is-warning" : "is-ok");
+    refs.title.setText(
+      plans.length === 0
+        ? tr("还没有备份计划", "No backup plans yet")
+        : tr(`已启用 ${enabled} / ${plans.length} 个计划`, `${enabled} of ${plans.length} plan(s) enabled`),
+    );
+    const details: string[] = [];
+    if (latest) details.push(tr(`最近成功：${formatDateTime(latest)}`, `Latest success: ${formatDateTime(latest)}`));
+    if (incomplete > 0) details.push(tr(`${incomplete} 次备份未完成`, `${incomplete} unfinished backup attempt(s)`));
+    if (errored > 0) details.push(tr(`${errored} 个计划有错误`, `${errored} plan(s) have errors`));
+    details.push(tr("自动备份只在 Obsidian 打开时运行。", "Automatic backups run only while Obsidian is open."));
+    refs.detail.setText(details.join(" · "));
+    refs.progress.addClass("is-hidden");
+  }
+
+  private renderInformation(page: HTMLElement): void {
+    const about = page.createDiv({ cls: "snapvault-mobile-about" });
+    const aboutHeading = new Setting(about).setName(tr("说明", "About")).setHeading();
+    aboutHeading.settingEl.addClass("snapvault-mobile-about-heading");
+
+    const disclaimer = about.createDiv({ cls: "snapvault-mobile-disclaimer" });
+    const disclaimerIcon = disclaimer.createDiv({ cls: "snapvault-mobile-disclaimer-icon" });
+    setIcon(disclaimerIcon, "triangle-alert");
+    const disclaimerCopy = disclaimer.createDiv({ cls: "snapvault-mobile-info-copy" });
+    const disclaimerHeading = new Setting(disclaimerCopy).setName(tr("严正声明", "Disclaimer")).setHeading();
+    disclaimerHeading.settingEl.addClass("snapvault-mobile-info-heading");
+    disclaimerCopy.createEl("p", {
+      text: tr(
+        "SnapVault 并非 Obsidian 官方备份插件，与 Obsidian 官方不存在隶属、合作或背书关系。受 Obsidian、操作系统、插件或云服务版本差异影响，备份或恢复仍可能出现错误。使用者需要自行注意日常备份，并定期验证恢复，避免出现文件丢失。",
+        "SnapVault is not an official Obsidian backup plugin and is not affiliated with, endorsed by or partnered with Obsidian. Backups or restores can still fail because of differences in Obsidian, operating systems, plugins or cloud services. Keep your own backups and verify restores regularly to avoid data loss.",
+      ),
+    });
+
+    const grid = about.createDiv({ cls: "snapvault-mobile-info-grid" });
+    const info = (iconName: string, title: string, text: string): void => {
+      const card = grid.createDiv({ cls: "snapvault-mobile-info-card" });
+      const icon = card.createDiv({ cls: "snapvault-mobile-info-icon" });
+      setIcon(icon, iconName);
+      const copy = card.createDiv({ cls: "snapvault-mobile-info-copy" });
+      const heading = new Setting(copy).setName(title).setHeading();
+      heading.settingEl.addClass("snapvault-mobile-info-heading");
+      copy.createEl("p", { text });
+    };
+    info(
+      "monitor",
+      tr("运行范围", "Scope"),
+      tr(
+        "移动端仅支持阿里云 OSS 与 S3 兼容对象存储，不提供本地目录/NAS；需要本地/NAS 备份请使用桌面端。自动备份只在 Obsidian 打开且网络可达时运行；应用关闭、休眠或离线期间不会备份。",
+        "Mobile supports only Alibaba Cloud OSS and S3-compatible storage; local folders/NAS are desktop-only. Automatic backups run only while Obsidian is open and the network is reachable; they do not run while the app is closed, asleep or offline.",
+      ),
+    );
+    info(
+      "shield-alert",
+      tr("隐私边界", "Privacy boundary"),
+      tr(
+        "备份不提供端到端加密，内容会以可读形式保存在所选 OSS / S3 中。请使用私有 Bucket 与最小权限 RAM 凭据；本插件无遥测。",
+        "Backups are not end-to-end encrypted; content is stored readably in the selected OSS / S3 target. Use a private bucket and least-privilege RAM credentials. The plugin has no telemetry.",
+      ),
+    );
+    info(
+      "folder-heart",
+      tr("备份与恢复", "Backup and restore"),
+      tr(
+        "每个时间点都会生成独立、完整的可读备份文件夹与校验恢复点。历史回滚通过“从备份恢复”完成，恢复会写入当前知识库内的新文件夹，不会覆盖正在使用的笔记。",
+        "Each recovery point is independent and includes a complete manifest and readable backup folder. Roll back with “Restore from backup”; restore writes a new folder inside the current vault and never overwrites notes in use.",
+      ),
+    );
+
+    const privacy = about.createDiv({ cls: "snapvault-mobile-privacy" });
+    const privacyHeading = new Setting(privacy).setName(tr("数据与凭据", "Data & credentials")).setHeading();
+    privacyHeading.settingEl.addClass("snapvault-mobile-info-heading");
+    privacy.createEl("p", {
+      text: tr(
+        "OSS / S3 的访问密钥保存在本机 Obsidian SecretStorage，不写入插件 data.json、知识库或备份清单。恢复点是带校验值的开放格式；即使本地索引丢失，也能从目标端重建并恢复。",
+        "OSS / S3 access keys stay in local Obsidian SecretStorage—not in data.json, your vault or manifests. Recovery points are an open, checksummed format; even if the local index is lost they can be rebuilt from the target and restored.",
+      ),
+    });
+    privacy.createEl("p", {
+      text: tr(
+        "SnapVault 没有遥测，也不会连接作者控制的服务器。只有测试连接时会写入并删除一个探测对象；备份仅写入你选择的目标，清理仅处理属于本插件且已过期的数据。删除计划不会删除目标上已经存在的备份。",
+        "SnapVault has no telemetry and does not connect to an author-controlled server. Only the connection test writes and deletes a probe object; backups write only to your chosen target, and cleanup only removes expired data belonging to this plugin. Deleting a plan never deletes existing backups at the target.",
+      ),
+    });
+    this.renderSponsor(about);
+  }
+
+  private renderSponsor(parent: HTMLElement): void {
+    const raw = (this.plugin.manifest as unknown as { fundingUrl?: unknown }).fundingUrl;
+    const candidates = typeof raw === "string"
+      ? [raw]
+      : raw && typeof raw === "object"
+        ? Object.values(raw as Record<string, unknown>).filter((value): value is string => typeof value === "string")
+        : [];
+    const url = candidates.find((candidate) => {
+      try {
+        return new URL(candidate).protocol === "https:";
+      } catch {
+        return false;
+      }
+    });
+    if (!url) return;
+    const sponsor = parent.createDiv({ cls: "snapvault-mobile-sponsor" });
+    const copy = sponsor.createDiv({ cls: "snapvault-mobile-info-copy" });
+    const heading = new Setting(copy).setName(tr("请作者喝一杯咖啡", "Buy the author a coffee")).setHeading();
+    heading.settingEl.addClass("snapvault-mobile-info-heading");
+    copy.createEl("p", {
+      text: tr(
+        "SnapVault 永久免费，所有备份、验证、恢复功能都不需要付费。如果它帮到了你，可以自愿前往爱发电请作者喝一杯咖啡，作为对持续维护的鼓励。",
+        "SnapVault is free for everyone. If it helps you, you may optionally visit Afdian to buy the author a coffee and encourage continued maintenance.",
+      ),
+    });
+    const link = sponsor.createEl("a", { cls: "snapvault-btn is-secondary", href: url, text: tr("前往爱发电支持", "Support on Afdian") });
+    link.setAttribute("target", "_blank");
+    link.setAttribute("rel", "noopener noreferrer");
   }
 
   private renderPlan(parent: HTMLElement, plan: BackupPlan): void {
@@ -109,7 +307,18 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
               ? tr("等待首次备份", "Waiting for first backup")
               : tr("已保护", "Protected");
     title.createEl("small", { text: status });
-    head.createSpan({ cls: `snapvault-mobile-badge${active ? " is-active" : runtime?.lastError || runtime?.lastIncompleteAt ? " is-warning" : " is-ok"}`, text: targetLabel(plan.target) });
+    const target = plan.target;
+    const targetRow = card.createDiv({ cls: "snapvault-mobile-target-row" });
+    const targetTag = target.kind === "oss" ? (target.provider === "s3" ? "S3" : "OSS") : tr("本地 / NAS", "Local / NAS");
+    const targetTagEl = targetRow.createSpan({
+      cls: `snapvault-mobile-target-tag${target.kind === "oss" && target.provider === "s3" ? " is-s3" : ""}`,
+    });
+    setIcon(targetTagEl.createSpan({ cls: "snapvault-mobile-tag-icon" }), "tag");
+    targetTagEl.createSpan({ text: targetTag });
+    const targetText = target.kind === "oss"
+      ? `${target.bucket}${target.prefix ? `/${target.prefix}` : ""} · ${target.region}`
+      : target.path;
+    targetRow.createSpan({ cls: "snapvault-mobile-target-text", text: targetText });
 
     const meta = card.createDiv({ cls: "snapvault-mobile-meta" });
     meta.createDiv({ text: tr(`上次成功：${formatDateTime(runtime?.lastSuccessAt)}`, `Last success: ${formatDateTime(runtime?.lastSuccessAt)}`) });
@@ -168,7 +377,7 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
     addAction(primary, tr("立即备份", "Back up now"), "primary", () => this.confirmBackup(plan), busy || !credentialAvailable);
     const secondary = actions.createDiv({ cls: "snapvault-mobile-secondary-actions" });
     addAction(secondary, tr("验证恢复点", "Verify recovery points"), "secondary", () => this.openRecoveryPoints(plan, "verify"), busy || !credentialAvailable);
-    addAction(secondary, tr("恢复到知识库", "Restore into vault"), "secondary", () => this.openRecoveryPoints(plan, "restore"), busy || !credentialAvailable);
+    addAction(secondary, tr("从备份恢复…", "Restore from backup…"), "secondary", () => this.openRecoveryPoints(plan, "restore"), busy || !credentialAvailable);
     const manage = actions.createDiv({ cls: "snapvault-mobile-manage-actions" });
     addAction(manage, tr("清理过期备份", "Clean up expired"), "ghost", () => this.confirmCleanup(plan), busy || !credentialAvailable);
     addAction(manage, plan.enabled ? tr("暂停", "Pause") : tr("启用", "Enable"), "ghost", () => {
@@ -184,7 +393,6 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
     addAction(manage, tr("编辑", "Edit"), "ghost", () => {
       new MobilePlanEditorModal(this.app, this.controller, () => this.display(), plan).open();
     }, busy);
-    addAction(manage, tr("删除", "Delete"), "danger", () => this.confirmDelete(plan), busy);
   }
 
   private async backup(plan: BackupPlan): Promise<void> {
@@ -227,23 +435,6 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
       ),
       confirmLabel: tr("开始清理", "Start cleanup"),
       onConfirm: () => { void this.cleanup(plan); },
-    }).open();
-  }
-
-  private confirmDelete(plan: BackupPlan): void {
-    if (this.controller.busy) return;
-    new ConfirmModal(this.app, {
-      title: tr("删除备份计划", "Delete backup plan"),
-      message: tr(
-        `删除“${plan.name}”这个移动端备份计划？\n\n目标上已有的备份和可读文件夹不会被删除，但本机已保存的凭据会被清除。`,
-        `Delete the mobile backup plan “${plan.name}”?\n\nExisting backups and readable folders at the target are kept, but saved credentials on this device are cleared.`,
-      ),
-      confirmLabel: tr("删除计划", "Delete plan"),
-      danger: true,
-      onConfirm: async () => {
-        await this.controller.deletePlan(plan.id);
-        this.display();
-      },
     }).open();
   }
 
@@ -433,6 +624,29 @@ class MobilePlanEditorModal extends Modal {
       return { accessKeyId: accessKeyId.trim(), accessKeySecret, ...(securityToken ? { securityToken } : {}) };
     };
     const footer = contentEl.createDiv({ cls: "snapvault-mobile-editor-actions" });
+    if (this.existing) {
+      const existing = this.existing;
+      const deleteButton = footer.createEl("button", {
+        cls: "snapvault-btn is-danger snapvault-mobile-editor-delete",
+        text: tr("删除计划", "Delete plan"),
+      });
+      deleteButton.addEventListener("click", () => {
+        new ConfirmModal(this.app, {
+          title: tr("删除备份计划", "Delete backup plan"),
+          message: tr(
+            `删除“${existing.name}”这个移动端备份计划？\n\n目标上已有的备份和可读文件夹不会被删除，但本机已保存的凭据会被清除。`,
+            `Delete the mobile backup plan “${existing.name}”?\n\nExisting backups and readable folders at the target are kept, but saved credentials on this device are cleared.`,
+          ),
+          confirmLabel: tr("删除计划", "Delete plan"),
+          danger: true,
+          onConfirm: async () => {
+            await this.controller.deletePlan(existing.id);
+            this.close();
+            this.onSaved();
+          },
+        }).open();
+      });
+    }
     const cancel = footer.createEl("button", { cls: "snapvault-btn is-ghost", text: tr("取消", "Cancel") });
     cancel.addEventListener("click", () => this.close());
     const testButton = footer.createEl("button", { cls: "snapvault-btn is-secondary", text: tr("测试连接", "Test connection") });
@@ -492,6 +706,10 @@ export function mountMobileBackup(plugin: Plugin): MobileBackupController {
     // Obsidian may only assign/attach containerEl while the settings page is open.
     const container = (tab as unknown as { containerEl?: HTMLElement }).containerEl;
     if (container?.isConnected) tab.display();
+  };
+  controller.onProgress = () => {
+    const container = (tab as unknown as { containerEl?: HTMLElement }).containerEl;
+    if (container?.isConnected) tab.refreshStatus();
   };
   plugin.addSettingTab(tab);
   plugin.addRibbonIcon(SNAPVAULT_ICON_ID, "SnapVault Backup", () => openBackupSettings(plugin.app, plugin));

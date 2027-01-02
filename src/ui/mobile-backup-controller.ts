@@ -33,6 +33,11 @@ export interface MobileActiveOperation {
   planName: string;
   phase: BackupProgress["phase"];
   startedAt: number;
+  processed?: number;
+  total?: number;
+  currentPath?: string;
+  uploadedObjects?: number;
+  uploadedBytes?: number;
 }
 
 export interface MobileRecoveryPoint {
@@ -66,6 +71,7 @@ export class MobileBackupController {
   private readonly dismissedErrorKeys = new Map<string, string>();
   activeTask: MobileActiveOperation | null = null;
   onChanged: (() => void) | undefined;
+  onProgress: (() => void) | undefined;
   startupRecoveredCount = 0;
 
   constructor(
@@ -127,6 +133,27 @@ export class MobileBackupController {
       this.onChanged?.();
     } catch {
       // A view refresh must never break a backup/verify/restore operation.
+    }
+  }
+
+  private updateOperationProgress(progress: BackupProgress): void {
+    if (!this.operation) return;
+    const phaseChanged = progress.phase !== this.operation.phase;
+    this.operation = {
+      ...this.operation,
+      phase: progress.phase,
+      ...(phaseChanged ? { processed: undefined, total: undefined, currentPath: undefined } : {}),
+      ...(progress.processed !== undefined ? { processed: progress.processed } : {}),
+      ...(progress.total !== undefined ? { total: progress.total } : {}),
+      ...(progress.currentPath !== undefined ? { currentPath: progress.currentPath } : {}),
+      ...(progress.uploadedObjects !== undefined ? { uploadedObjects: progress.uploadedObjects } : {}),
+      ...(progress.uploadedBytes !== undefined ? { uploadedBytes: progress.uploadedBytes } : {}),
+    };
+    this.activeTask = this.operation;
+    try {
+      this.onProgress?.();
+    } catch {
+      // Progress painting must never break the operation.
     }
   }
 
@@ -311,7 +338,6 @@ export class MobileBackupController {
     delete runtime.nextRetryAt;
     this.saveState();
     this.notify();
-    let lastPhase = "preparing";
     try {
       const target = this.targetForPlan(plan, credential);
       const engine = new BackupEngine({
@@ -321,14 +347,10 @@ export class MobileBackupController {
         profile: plan.profile,
         deviceId: this.backupState.deviceId,
         deviceName: this.backupState.deviceName,
-        onProgress: (progress) => {
-          if (progress.phase !== lastPhase) {
-            lastPhase = progress.phase;
-            this.operation = { ...this.operation!, phase: progress.phase };
-            this.activeTask = this.operation;
-            this.notify();
-          }
-        },
+        // Per-file progress is painted by the status area only. Notifying the
+        // whole page here would rebuild every plan card whenever the engine
+        // alternates between scanning and uploading one file.
+        onProgress: (progress) => this.updateOperationProgress(progress),
       });
       const result = await engine.run(advertisedMode);
       const manifest = result.manifest;
@@ -431,7 +453,9 @@ export class MobileBackupController {
       const found = await this.latestSnapshot(plan, credential);
       if (!found) throw new SnapVaultError("BAD_MANIFEST", tr("还没有可验证的恢复点。", "There is no recovery point to verify yet."));
       const latest = found.manifest;
-      const result = await verifySnapshotDeep(found.repository, latest);
+      const result = await verifySnapshotDeep(found.repository, latest, {
+        onProgress: (progress) => this.updateOperationProgress(progress),
+      });
       runtime.lastVerifiedAt = new Date().toISOString();
       runtime.lastVerifiedSnapshotId = latest.id;
       runtime.lastVerifyOk = result.ok;
@@ -499,7 +523,9 @@ export class MobileBackupController {
     try {
       const repository = new BackupRepository(this.targetForPlan(plan, credential), backupSetId);
       const snapshot = await repository.getSnapshot(snapshotId);
-      const result = await verifySnapshotDeep(repository, snapshot);
+      const result = await verifySnapshotDeep(repository, snapshot, {
+        onProgress: (progress) => this.updateOperationProgress(progress),
+      });
       runtime.lastVerifiedAt = new Date().toISOString();
       runtime.lastVerifiedSnapshotId = snapshot.id;
       runtime.lastVerifyOk = result.ok;
@@ -572,7 +598,9 @@ export class MobileBackupController {
           targetPath = `${defaultName}-${suffix}`;
         }
       }
-      return await restoreSnapshotToVault(found.repository, latest, adapter, targetPath);
+      return await restoreSnapshotToVault(found.repository, latest, adapter, targetPath, {
+        onProgress: (progress) => this.updateOperationProgress(progress),
+      });
     } finally {
       this.busyPlanId = null;
       this.operation = null;
@@ -600,7 +628,9 @@ export class MobileBackupController {
           targetPath = `${defaultName}-${suffix}`;
         }
       }
-      return await restoreSnapshotToVault(repository, snapshot, adapter, targetPath);
+      return await restoreSnapshotToVault(repository, snapshot, adapter, targetPath, {
+        onProgress: (progress) => this.updateOperationProgress(progress),
+      });
     } finally {
       this.busyPlanId = null;
       this.operation = null;
