@@ -145,10 +145,17 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
         parts.push(`${active.processed} / ${active.total}`);
       }
       if (active.uploadedObjects !== undefined) {
-        parts.push(tr(`已上传 ${active.uploadedObjects} 个对象`, `${active.uploadedObjects} object(s) uploaded`));
+        parts.push(
+          active.uploadedObjects === 0
+            ? tr("没有新增对象需要上传", "no new objects needed uploading")
+            : tr(`新增上传 ${active.uploadedObjects} 个对象`, `${active.uploadedObjects} new object(s) uploaded`),
+        );
+      }
+      if (active.reusedObjects !== undefined && active.reusedObjects > 0) {
+        parts.push(tr(`复用已有内容 ${active.reusedObjects} 个文件`, `${active.reusedObjects} file(s) reused from existing backup data`));
       }
       if (active.uploadedBytes !== undefined && active.uploadedBytes > 0) {
-        parts.push(formatBytes(active.uploadedBytes));
+        parts.push(tr(`新增数据 ${formatBytes(active.uploadedBytes)}`, `${formatBytes(active.uploadedBytes)} new data`));
       }
       if (active.currentPath) parts.push(active.currentPath);
       refs.detail.setText(parts.length > 0 ? parts.join(" · ") : tr("请保持 Obsidian 在前台。", "Keep Obsidian in the foreground."));
@@ -398,9 +405,21 @@ export class MobileBackupSettingsTab extends PluginSettingTab {
   private async backup(plan: BackupPlan): Promise<void> {
     try {
       const result = await this.controller.runBackup(plan.id, plan.schedule.strategy === "full-only" ? "full" : "incremental");
+      const uploaded = result.runStats.uploadedObjects === 0
+        ? tr("没有新增对象需要上传", "no new objects needed uploading")
+        : tr(
+            `新增上传 ${result.runStats.uploadedObjects} 个对象`,
+            `${result.runStats.uploadedObjects} new object(s) uploaded`,
+          );
+      const reused = result.runStats.reusedObjects > 0
+        ? tr(
+            `，复用已有内容 ${result.runStats.reusedObjects} 个文件`,
+            `, ${result.runStats.reusedObjects} file(s) reused from existing backup data`,
+          )
+        : "";
       new Notice(tr(
-        `“${plan.name}”备份完成：${result.manifest.mode === "full" ? "全量" : "增量"}，${result.manifest.files.length} 个文件，上传 ${result.runStats.uploadedObjects} 个对象。`,
-        `“${plan.name}” backup complete: ${result.manifest.mode === "full" ? "full" : "incremental"}, ${result.manifest.files.length} files, ${result.runStats.uploadedObjects} object(s) uploaded.`,
+        `“${plan.name}”备份完成：${result.manifest.mode === "full" ? "全量" : "增量"}，共 ${result.manifest.files.length} 个文件；${uploaded}${reused}。`,
+        `“${plan.name}” backup complete: ${result.manifest.mode === "full" ? "full" : "incremental"}, ${result.manifest.files.length} files; ${uploaded}${reused}.`,
       ), 9000);
     } catch (error) {
       notifyError(error);

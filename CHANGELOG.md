@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.13 — 2027-01-02 (SnapVault Backup)
+
+- **Clearer upload progress wording:** mobile no longer displays the ambiguous “已上传 0 个对象 / 0 object(s) uploaded” during common incremental runs. The live status panel and the completion notice now say “没有新增对象需要上传 / no new objects needed uploading” when no new content objects were uploaded, and add “复用已有内容 N 个文件 / N file(s) reused from existing backup data” when files reused content already at the target. When new objects are uploaded, the label is “新增上传 N 个对象 / N new object(s) uploaded”; uploaded bytes are labelled “新增数据 / new data”.
+- **Why zero is valid:** SnapVault deduplicates content by SHA-256, and incremental backups reuse unchanged files. A run can therefore record every scanned file in a new recovery point while uploading zero new data objects. The file progress still shows processed/total files, and the completion notice includes the full snapshot file count.
+- **Progress plumbing:** backup progress events now carry the engine's existing `reusedObjects` count so the mobile status area can explain reuse without adding extra work or changing backup, verification, restore or retention behaviour.
+- **Tests:** 20 test files / 108 tests pass; typecheck and production build pass. Extended live-progress coverage to assert an unchanged incremental run reports zero new objects while reusing both files. Published as GitHub Release 1.3.13 on 2027-01-02; the 1.3.12 Release entry was removed while its Git tag was retained.
+
 ## 1.3.12 — 2027-01-02 (SnapVault Backup)
 
 - **Live mobile status area:** the mobile settings page now has a status panel that stays visible above the plans. While a backup, verification or restore runs, it shows the plan name, phase, processed/total files, uploaded objects and bytes, current path and a progress bar. While idle it summarises enabled plans, the latest success, unfinished attempts and plans with errors. Progress is painted in place, so per-file upload events no longer rebuild the whole settings page or every plan card.

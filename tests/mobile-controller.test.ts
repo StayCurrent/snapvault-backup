@@ -36,7 +36,7 @@ function makeApp(adapter: FakeVaultAdapter): TestApp {
 function makePlugin(app: TestApp): Plugin {
   return {
     app,
-    manifest: { id: "snapvault-backup", version: "1.3.12" },
+    manifest: { id: "snapvault-backup", version: "1.3.13" },
   } as unknown as Plugin;
 }
 
@@ -192,6 +192,7 @@ describe("MobileBackupController", () => {
       processed?: number;
       total?: number;
       uploadedObjects?: number;
+      reusedObjects?: number;
     }> = [];
     controller.onProgress = () => {
       const task = controller.activeTask;
@@ -201,6 +202,7 @@ describe("MobileBackupController", () => {
         processed: task.processed,
         total: task.total,
         uploadedObjects: task.uploadedObjects,
+        reusedObjects: task.reusedObjects,
       });
     };
 
@@ -208,6 +210,19 @@ describe("MobileBackupController", () => {
     expect(observed.some((entry) => entry.phase === "scanning" && entry.processed === 2 && entry.total === 2)).toBe(true);
     expect(observed.some((entry) => entry.phase === "uploading" && entry.processed !== undefined && entry.total === 2)).toBe(true);
     expect(observed.some((entry) => entry.uploadedObjects === 2)).toBe(true);
+    expect(controller.activeTask).toBeNull();
+
+    observed.length = 0;
+    const unchanged = await controller.runBackup(plan.id, "incremental");
+    expect(unchanged.manifest.mode).toBe("incremental");
+    expect(unchanged.runStats.uploadedObjects).toBe(0);
+    expect(unchanged.runStats.reusedObjects).toBe(2);
+    expect(observed.some((entry) =>
+      entry.phase === "scanning"
+      && entry.uploadedObjects === 0
+      && entry.reusedObjects === 2
+      && entry.total === 2,
+    )).toBe(true);
     expect(controller.activeTask).toBeNull();
 
     observed.length = 0;

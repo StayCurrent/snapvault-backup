@@ -38,6 +38,7 @@ export interface MobileActiveOperation {
   currentPath?: string;
   uploadedObjects?: number;
   uploadedBytes?: number;
+  reusedObjects?: number;
 }
 
 export interface MobileRecoveryPoint {
@@ -148,6 +149,7 @@ export class MobileBackupController {
       ...(progress.currentPath !== undefined ? { currentPath: progress.currentPath } : {}),
       ...(progress.uploadedObjects !== undefined ? { uploadedObjects: progress.uploadedObjects } : {}),
       ...(progress.uploadedBytes !== undefined ? { uploadedBytes: progress.uploadedBytes } : {}),
+      ...(progress.reusedObjects !== undefined ? { reusedObjects: progress.reusedObjects } : {}),
     };
     this.activeTask = this.operation;
     try {

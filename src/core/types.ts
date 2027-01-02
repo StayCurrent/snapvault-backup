@@ -219,6 +219,8 @@ export interface BackupProgress {
   currentPath?: string;
   uploadedObjects?: number;
   uploadedBytes?: number;
+  /** Number of vault files whose content was reused instead of uploaded this run. */
+  reusedObjects?: number;
 }
 
 export interface BackupRunResult {

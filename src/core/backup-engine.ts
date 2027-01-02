@@ -96,6 +96,7 @@ export class BackupEngine {
             currentPath: file.path,
             uploadedObjects: runStats.uploadedObjects,
             uploadedBytes: runStats.uploadedBytes,
+            reusedObjects: runStats.reusedObjects,
           });
           continue;
         }
@@ -152,6 +153,7 @@ export class BackupEngine {
         currentPath: file.path,
         uploadedObjects: runStats.uploadedObjects,
         uploadedBytes: runStats.uploadedBytes,
+        reusedObjects: runStats.reusedObjects,
       });
     }
 

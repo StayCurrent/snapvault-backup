@@ -136,6 +136,11 @@ describe("desktop/mobile single-file distribution", () => {
     expect(ui).toContain("SnapVault Sync 插件。");
     expect(ui).toContain("SnapVault Sync plugin.");
     expect(ui).toContain('new Setting(about).setName(tr("说明", "About")).setHeading()');
+    expect(ui).toContain('tr("没有新增对象需要上传", "no new objects needed uploading")');
+    expect(ui).toContain("复用已有内容 ${active.reusedObjects} 个文件");
+    expect(ui).toContain("复用已有内容 ${result.runStats.reusedObjects} 个文件");
+    expect(ui).toContain("共 ${result.manifest.files.length} 个文件");
+    expect(ui).toContain("file(s) reused from existing backup data");
 
     const errorPosition = ui.indexOf('const errorEl = contentEl.createEl("p", { cls: "snapvault-mobile-error" })');
     const gracePosition = ui.indexOf('numberSetting(backupGroup, tr("回收宽限天数"');
